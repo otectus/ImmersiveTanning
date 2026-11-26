@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.4.0 - Diegesis at the stations
+
+### Upgrading from 1.3
+
+- **Nothing is required.** Diegesis is optional on the client and on the server. The network protocol is still 3: 1.3.0 and
+  1.4.0 clients and servers play together, with the mod's own camera. Worlds, items, datapacks, the API and the server
+  config are unchanged.
+- **Config.** Client: `focus.cinematicHost`, what shows the cinematic view: `DIEGESIS` (the default, where it is installed
+  on both sides) or `BUILT_IN`.
+
+### Diegesis
+
+- With [Diegesis](https://modrinth.com/mod/diegesis-api) 1.x from 1.0.0-beta.15 on, on the client and the server
+  (1.0.0-beta.19.3 recommended, the latest release for Forge 1.20.1), it presents the cinematic view at the Tanner's
+  Rack, the Tanner's Vat and the Leatherworker's Bench, at the same shots and through the same glides. People and
+  animals that stand in the way dissolve, camera, zoom and shader mods that Diegesis takes care of give way to the work,
+  and your character turns to the station. Controls, work, results, keyboard play and leaving are the same.
+- The mod's own camera shows everything else, as before: reduced motion, stationary, a station where no shot fits, a client
+  or server without Diegesis, a release older than beta.15 (it is left alone), and a view Diegesis refuses or fails at,
+  which goes on from where the picture stands, under the same turn at the station.
+- The server stays the only authority: a session is let in once, on a ticket given after the mod's own checks, and holds
+  nothing to take, pour, turn or press. It ends with the turn at the station; a session another mod ends takes the turn
+  with it.
+- `/immersive_tanning report` names the Diegesis it found and whether it is used.
+- This supersedes 1.3.0's decision to leave Diegesis out (`docs/hands-on-stations.md`). `docs/compat/diegesis.md` has the
+  supported releases, how it works, and every Diegesis addition since beta.13 with what it is used for or why it is not.
+
+### Fixed
+
+- The chat key opens chat from the working view; it did nothing there. The key's own letter is not typed into it.
+- Attack and use bound to other mouse buttons work the station with those buttons.
+- Going to the next station no longer shows one frame of it at the player's own field of view.
+
 ## 1.3.0 - Hands-on stations, Genetic Animals
 
 ### Upgrading from 1.2

@@ -1,11 +1,14 @@
 # Hands-on stations (1.3.0)
 
 Design record for the 1.3 overhaul that moved fleshing, finishing and leatherworking from screens into the world. It
-covers the architecture and the dependency decision behind it, how saves migrate, which combinations were tested, and
-what is still open. Player-facing behaviour is in the README ("The loop", "Working at a station"); the release notes
-are in CHANGELOG.md.
+covers the architecture and the dependency decision behind it (revised in 1.4.0), how saves migrate, which combinations
+were tested, and what is still open. Player-facing behaviour is in the README ("The loop", "Working at a station"); the
+release notes are in CHANGELOG.md.
 
 ## The dependency decision: a native Forge backend, not Diegesis
+
+**1.4.0 supersedes part of this decision**: Diegesis is now an optional host of the cinematic view, on top of the native
+backend. The 1.3.0 reasoning is kept as it was written; what became of it follows it.
 
 The brief recommended a thin integration of the Diegesis library (the in-world interface framework behind Hands-On
 Delight), with a native adapter only if the prototype showed a concrete blocker. Diegesis 1.0.0-beta.9 (MIT, Forge
@@ -27,6 +30,23 @@ Delight), with a native adapter only if the prototype showed a concrete blocker.
 client mixins: `CameraMixin` (camera pose at the end of `Camera.setup`) and `GameRendererMixin` (no view bobbing while
 focused). Neither Diegesis, Hands-On Delight nor Farmer's Delight is a dependency, and no code or assets were copied
 from them.
+
+### Superseded in 1.4.0: Diegesis as an optional host
+
+The native backend stays what it was: the one owner of input and work, and a camera for every mode. What changed is that
+the cinematic view may be presented by Diegesis where it is installed on both sides
+([compat/diegesis.md](compat/diegesis.md)). The three blockers, against Diegesis 1.0.0-beta.19.3 (the latest release on
+2026-11-25):
+
+| 1.3.0 blocker (beta.9) | beta.19.3 | In 1.4.0 |
+|---|---|---|
+| 1. No stationary or reduced-motion view | Still none: a flight always takes time, and bows over any real distance | Those modes, and every glide, stay with the built-in camera. The library holds the shot in between, through its public API only |
+| 2. Continuous work, not node clicks | It now reports strokes on a zone to client code (`SceneEvent.Stroke`). Quantizing, prediction and the server's replay of every point would still be ours, beside keyboard and toggle gestures that exist already | No work goes through the library: an empty schema, and every request of its kind refused. The continuous surfaces, commands and replay are unchanged |
+| 3. Footprint and pinning: 13 client mixins, CurseForge only, a mandatory beta | 23 client mixins and still a beta, but published on Modrinth and CurseForge with exact files | Optional on both sides, no range the loader enforces, checked when the game starts, left alone when it is not supported, and turned off when it fails. Compiled against the oldest supported release, tested on every one since |
+
+So the decision now reads: one production backend, native Forge, for input, work and every mode; one optional host for the
+cinematic picture. `CameraMixin` got a priority after Diegesis's own camera hook, so that the built-in camera has the last
+word whenever it shows a view. Hands-On Delight and Farmer's Delight are still no dependency.
 
 ## Architecture
 
@@ -105,6 +125,7 @@ Each row's evidence is in the next section.
 | Jade | - | Not tested at runtime (only compiled against its API) |
 | Embeddium, Oculus (with and without shaders) | - | Not tested |
 | Camera, combat and first-person-body mods | - | Not tested; `StationFocus.verifyCamera` falls back to the stationary view if another mod keeps moving the camera |
+| Diegesis (1.4.0) | 1.0.0-beta.15 to 1.0.0-beta.19.3 | Tested: see [compat/diegesis.md](compat/diegesis.md) |
 | Dedicated server | Forge 47.4.23, production jar | Tested: startup, report, stop; one dev client joined, worked a rack and left |
 | Two real clients (operator and observer) | - | Not tested; leases, relays and late joiners are covered by server-side GameTests only |
 
