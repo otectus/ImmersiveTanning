@@ -12,10 +12,15 @@ import com.otectus.immersivetanning.work.StationLease;
 import com.otectus.immersivetanning.work.WorkAction;
 import com.otectus.immersivetanning.work.WorkCommandHandler;
 import com.otectus.immersivetanning.work.WorkPattern;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -43,6 +48,20 @@ final class TestSupport {
         return player;
     }
 
+    /**
+     * A player with a connection of its own (what it is sent goes nowhere), for what fake players are kept out of. Not in
+     * the server's player list, so its leases end within half a second: use it within the tick.
+     */
+    static ServerPlayer connected(GameTestHelper h, String name) {
+        ServerPlayer player = new ServerPlayer(h.getLevel().getServer(), h.getLevel(), new GameProfile(UUID.randomUUID(), name));
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, player);
+        BlockPos pos = h.absolutePos(STATION);
+        player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 1.5);
+        return player;
+    }
+
     /** Right-clicks the station with the item in the main hand. */
     static InteractionResult use(GameTestHelper h, FakePlayer player) {
         BlockPos pos = h.absolutePos(STATION);
@@ -56,11 +75,11 @@ final class TestSupport {
      * test drives a whole job within one tick), and commands sent through the one server entry point, exactly as the
      * client's packets arrive. Everything else - stage, tools, materials, ownership, coordinates - is checked as usual.
      */
-    static Operator operate(GameTestHelper h, FakePlayer player) {
+    static Operator operate(GameTestHelper h, ServerPlayer player) {
         return operate(h, player, STATION);
     }
 
-    static Operator operate(GameTestHelper h, FakePlayer player, BlockPos relative) {
+    static Operator operate(GameTestHelper h, ServerPlayer player, BlockPos relative) {
         StationBlockEntity station = (StationBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(relative));
         StationLease lease = station.grant(player, false, h.getLevel().getGameTime());
         lease.unthrottleForTests();
@@ -68,12 +87,12 @@ final class TestSupport {
     }
 
     static final class Operator {
-        final FakePlayer player;
+        final ServerPlayer player;
         final StationBlockEntity station;
         final StationLease lease;
         int sequence;
 
-        Operator(FakePlayer player, StationBlockEntity station, StationLease lease) {
+        Operator(ServerPlayer player, StationBlockEntity station, StationLease lease) {
             this.player = player;
             this.station = station;
             this.lease = lease;

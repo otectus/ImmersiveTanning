@@ -2,6 +2,7 @@ package com.otectus.immersivetanning.smoketest;
 
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.client.station.StationFocus;
+import com.otectus.immersivetanning.client.station.ViewHosts;
 import com.otectus.immersivetanning.minigame.FleshingSurface;
 import com.otectus.immersivetanning.registry.ModItems;
 import net.minecraft.client.Minecraft;
@@ -22,11 +23,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The client half of the dedicated-server check ({@code -PjoinServer=host:port}): joins a real server running the
- * production jar, and once the console has made it an operator places a rack by command, leans in with a raw hide,
- * scrapes one stroke through the focus screen and leaves, so the station packets cross a real connection both ways.
+ * The client half of the server checks ({@code -PjoinServer=host:port}): joins a running server (a dedicated one, or the
+ * world a {@link LanHost} has opened), and once it is an operator there places a rack by command, leans in with a raw hide,
+ * scrapes through the focus screen and leaves, so the station packets cross a real connection both ways. The view must be
+ * shown by whom this run says ({@code -PjoinHost}, by default as in any other run): Diegesis only where both sides have it.
  */
 final class ServerJoinCheck {
+    /** Whether Diegesis must show the view on that server. */
+    private static final boolean LIBRARY = "diegesis".equals(System.getProperty("immersive_tanning.smoketest.join.host"));
     private static int phase;
     private static int ticks;
     private static BlockPos rack;
@@ -43,7 +47,7 @@ final class ServerJoinCheck {
         switch (phase) {
             case 0 -> {
                 if (ticks < 60) return false;
-                checks.put("join_connected_to_dedicated_server", mc.getConnection() != null && mc.getCurrentServer() != null);
+                checks.put("join_connected_to_the_server", mc.getConnection() != null && mc.getCurrentServer() != null);
                 next();
             }
             case 1 -> {
@@ -70,30 +74,42 @@ final class ServerJoinCheck {
                 }
                 TannersRackBlockEntity be = rack();
                 if (ticks > 30 && be != null && be.mode() == TannersRackBlockEntity.Mode.RAW && FocusDriver.focusedAt(rack) && be.work() != null) {
-                    checks.put("join_focus_opens_on_dedicated_server", true);
-                    coverageBefore = be.work().surface().coverage();
-                    List<Vec3> stroke = new ArrayList<>();
-                    for (int i = 0; i <= 24; i++) stroke.add(FocusDriver.hide(0.15F + 0.7F * i / 24F, 0.5F));
-                    FocusDriver.wait(12);
-                    FocusDriver.drag(rack, stroke, 8);
+                    checks.put("join_focus_opens_on_the_server", true);
                     next();
                 } else if (ticks > 300) {
-                    checks.put("join_focus_opens_on_dedicated_server", false);
+                    checks.put("join_focus_opens_on_the_server", false);
                     return true;
                 }
             }
             case 3 -> {
-                TannersRackBlockEntity be = rack();
-                FleshingSurface surface = be == null || be.work() == null ? null : be.work().surface();
-                if (FocusDriver.idle() && surface != null && surface.coverage() > coverageBefore) {
-                    checks.put("join_stroke_scrapes_on_dedicated_server", true);
-                    checks.put("join_stroke_detail", "clean " + coverageBefore + " -> " + surface.coverage() + ", last refusal " + StationFocus.lastRefusal());
+                if (ticks > 40 && settled(rack, LIBRARY)) {
+                    checks.put("join_view_shown_as_expected", true);
+                    checks.put("join_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback());
+                    stroke(0.5F);
+                    next();
+                } else if (ticks > 200) {
+                    checks.put("join_view_shown_as_expected", false);
+                    checks.put("join_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback());
+                    return true;
+                }
+            }
+            case 4 -> {
+                if (scraped(checks, "join_stroke_scrapes_on_the_server")) next();
+                else if (checks.containsKey("join_stroke_scrapes_on_the_server")) return true;
+            }
+            case 5 -> {
+                // Another player here leans in to watch (LanHost): the next stroke is for them.
+                if (mc.level.players().size() > 1 && ticks < 200) return false;
+                stroke(0.3F);
+                next();
+            }
+            case 6 -> {
+                if (scraped(checks, "join_second_stroke_scrapes_too")) {
+                    checks.put("join_view_still_shown_as_expected", settled(rack, LIBRARY));
+                    FocusDriver.wait(mc.level.players().size() > 1 ? 160 : 10);
                     FocusDriver.key(GLFW.GLFW_KEY_ESCAPE);
                     next();
-                } else if (ticks > 400) {
-                    checks.put("join_stroke_scrapes_on_dedicated_server", false);
-                    checks.put("join_stroke_detail", "clean " + coverageBefore + " -> " + (surface == null ? "?" : surface.coverage())
-                            + ", last refusal " + StationFocus.lastRefusal());
+                } else if (checks.containsKey("join_second_stroke_scrapes_too")) {
                     return true;
                 }
             }
@@ -102,13 +118,39 @@ final class ServerJoinCheck {
                     checks.put("join_left_the_station", true);
                     return true;
                 }
-                if (ticks > 200) {
+                if (ticks > 400) {
                     checks.put("join_left_the_station", false);
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /** Whether a view is shown by whom it must be, and has come to rest: Diegesis, or the built-in camera for good. */
+    static boolean settled(BlockPos pos, boolean library) {
+        if (!FocusDriver.focusedAt(pos)) return false;
+        return library ? ViewHosts.libraryShows(pos) : ViewHosts.presenter() == ViewHosts.Presenter.BUILT_IN;
+    }
+
+    private static void stroke(float v) {
+        coverageBefore = rack().work().surface().coverage();
+        List<Vec3> stroke = new ArrayList<>();
+        for (int i = 0; i <= 24; i++) stroke.add(FocusDriver.hide(0.15F + 0.7F * i / 24F, v));
+        FocusDriver.drag(rack, stroke, 8);
+    }
+
+    /** Whether the stroke has come back from the server as scraped flesh; a check that is false after a while. */
+    private static boolean scraped(Map<String, Object> checks, String check) {
+        TannersRackBlockEntity be = rack();
+        FleshingSurface surface = be == null || be.work() == null ? null : be.work().surface();
+        boolean done = FocusDriver.idle() && surface != null && surface.coverage() > coverageBefore;
+        if (done || ticks > 400) {
+            checks.put(check, done);
+            checks.put(check + "_detail", "clean " + coverageBefore + " -> " + (surface == null ? "?" : surface.coverage())
+                    + ", last refusal " + StationFocus.lastRefusal());
+        }
+        return done;
     }
 
     private static void next() {

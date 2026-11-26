@@ -14,13 +14,15 @@ kills, takes framebuffer screenshots and quits.
 Usage:
   python3 tools/packtest/ultima_pack_test.py [--label NAME] [--without-mod] [--mod-jar PATH]
          [--early-window-control true|false] [--expect dragn,lycanites,alexsmobs,butchery,magic,bench,trades,iceandfire,knife]
-         [--extra-mod JAR ...] [--genetic-animals] [--pack-mods PREFIX,PREFIX|none] [--timeout 900]
+         [--extra-mod JAR ...] [--genetic-animals] [--diegesis] [--pack-mods PREFIX,PREFIX|none] [--timeout 900]
 Exit code 0 = PASS.
 
 --extra-mod adds a jar the pack does not have to the copy; --genetic-animals adds the pinned Genetic Animals release
-(build/compat/, from `gradlew geneticAnimalsJar`, hash-checked there) for the `geneticanimals` group. --pack-mods keeps
-only the pack's jars whose file names start with one of the prefixes (`none`: no pack jars), for a small isolated
-instance on the same Forge install, e.g. `--genetic-animals --pack-mods jei,butchery --expect geneticanimals`.
+(build/compat/, from `gradlew geneticAnimalsJar`, hash-checked there) for the `geneticanimals` group. --diegesis takes the
+recommended Diegesis release (build/compat/, from `gradlew diegesisJar`) in place of the pack's own and has the agent check
+that it shows the working view (HostTour). --pack-mods keeps only the pack's jars whose file names start with one of the
+prefixes (`none`: no pack jars), for a small isolated instance on the same Forge install, e.g. `--genetic-animals
+--pack-mods jei,butchery --expect geneticanimals`.
 """
 import argparse
 import hashlib
@@ -43,6 +45,7 @@ COPY_SKIP = {'mods', 'saves', 'logs', 'crash-reports', 'screenshots', 'downloads
 MOJANG_RED = (239, 50, 61)
 # Installed builds of this mod are left out of the copy.
 OWN_JAR_PREFIXES = ('immersive-tanning', 'immersive_tanning')
+DIEGESIS_JAR_PREFIX = 'diegesis-'
 # The title screen: ModernFix's start-up line in the pack, the agent's own line in a --pack-mods instance without it.
 TITLE_MARKERS = ('seconds to start', 'SMOKETEST title screen reached')
 
@@ -58,11 +61,11 @@ def allowed(rules):
     return answer
 
 
-def build_instance(work, mod_jar, agent_jar, early_window_control, extra_mods=(), pack_mods=None):
+def build_instance(work, mod_jar, agent_jar, early_window_control, extra_mods=(), pack_mods=None, left_out=()):
     (work / 'mods').mkdir(parents=True)
     linked = 0
     for jar in sorted((PACK / 'mods').iterdir()):
-        if not jar.name.endswith('.jar') or jar.name.startswith(OWN_JAR_PREFIXES):
+        if not jar.name.endswith('.jar') or jar.name.startswith(OWN_JAR_PREFIXES) or jar.name.startswith(tuple(left_out)):
             continue
         if pack_mods is not None and not jar.name.lower().startswith(tuple(pack_mods)):
             continue
@@ -153,6 +156,16 @@ def launch_command(work, props):
             + expand(vanilla['arguments']['game'] + forge['arguments']['game']) + ['--width', '1280', '--height', '800'])
 
 
+def pinned(title, jar_name, sha1, task):
+    """A pinned optional mod from build/compat/, checked against gradle.properties."""
+    jar = ROOT / 'build' / 'compat' / jar_name
+    if not jar.exists():
+        raise SystemExit(f'Missing {jar}: run the {task} Gradle task first')
+    if hashlib.sha1(jar.read_bytes()).hexdigest() != sha1:
+        raise SystemExit(f'{jar} is not the verified {title} release (SHA-1 differs from gradle.properties)')
+    return jar
+
+
 def hypr(*args):
     try:
         return json.loads(subprocess.run(['hyprctl', '-j', *args], capture_output=True, text=True, timeout=5).stdout)
@@ -196,6 +209,8 @@ def main():
                         help='another mod jar to add to the copy (repeatable)')
     parser.add_argument('--genetic-animals', action='store_true',
                         help='add the pinned Genetic Animals release from build/compat/')
+    parser.add_argument('--diegesis', action='store_true',
+                        help="add the recommended Diegesis release from build/compat/ in place of the pack's own; it must show the view")
     parser.add_argument('--pack-mods', help='only the pack jars starting with these comma-separated prefixes, or none')
     parser.add_argument('--observe-after-title', type=int, default=30,
                         help='seconds to keep watching after the title screen when no agent runs')
@@ -208,15 +223,14 @@ def main():
                                       key=lambda p: p.stat().st_mtime)
         agent_jar = max(libs.glob('immersive-tanning-*-smoketest.jar'), key=lambda p: p.stat().st_mtime)
     extra_mods = list(args.extra_mod)
+    versions = dict(line.split('=', 1) for line in (ROOT / 'gradle.properties').read_text().splitlines()
+                    if '=' in line and not line.startswith('#'))
     if args.genetic_animals:
-        props_file = dict(line.split('=', 1) for line in (ROOT / 'gradle.properties').read_text().splitlines()
-                          if '=' in line and not line.startswith('#'))
-        ga = ROOT / 'build' / 'compat' / f"genetic-animals-{props_file['genetic_animals_version']}.jar"
-        if not ga.exists():
-            raise SystemExit(f'Missing {ga}: run the geneticAnimalsJar Gradle task first')
-        if hashlib.sha1(ga.read_bytes()).hexdigest() != props_file['genetic_animals_sha1']:
-            raise SystemExit(f'{ga} is not the verified Genetic Animals release (SHA-1 differs from gradle.properties)')
-        extra_mods.append(ga)
+        extra_mods.append(pinned('Genetic Animals', f"genetic-animals-{versions['genetic_animals_version']}.jar",
+                                 versions['genetic_animals_sha1'], 'geneticAnimalsJar'))
+    if args.diegesis:
+        extra_mods.append(pinned('Diegesis', f"diegesis-api-{versions['diegesis_modrinth_id']}.jar",
+                                 versions['diegesis_sha1'], 'diegesisJar'))
     for extra in extra_mods:
         if not extra.is_file():
             raise SystemExit(f'Missing extra mod {extra}')
@@ -227,10 +241,13 @@ def main():
     if work.exists():
         raise SystemExit(f'Refusing to reuse {work}')
     work.mkdir(parents=True)
-    linked = build_instance(work, mod_jar, agent_jar, args.early_window_control, extra_mods, pack_mods)
+    linked = build_instance(work, mod_jar, agent_jar, args.early_window_control, extra_mods, pack_mods,
+                            (DIEGESIS_JAR_PREFIX,) if args.diegesis else ())
     props = {}
     if agent_jar:
         props = {'immersive_tanning.smoketest.output': str(work), 'immersive_tanning.smoketest.expect': args.expect}
+        if args.diegesis:
+            props['immersive_tanning.smoketest.host'] = 'diegesis'
     cmd = launch_command(work, props)
     artifacts = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [mod_jar, agent_jar, *extra_mods] if p}
     (work / 'launch.json').write_text(json.dumps({'command': cmd, 'artifacts': artifacts, 'pack_jars': linked,
@@ -324,6 +341,8 @@ PASS_THROUGH_FRAMES = ('com.otectus.immersivetanning.leather.BindingLeather.lamb
                        # The agent, as a caller only (creating its world, other mods' data errors are logged from
                        # inside it: Butchery's Farmer's Delight recipes in a --pack-mods instance). Its own throws count.
                        'com.otectus.immersivetanning.smoketest.')
+# How the agent marks the failure it causes on purpose (HostTour: the library failing in the middle of a view).
+EXPECTED_FAILURE = '(expected in this test)'
 
 
 def own_traces(text):
@@ -331,7 +350,7 @@ def own_traces(text):
 
     Our frames deeper in a stack do not count: the pack-test agent creating a world is on the stack whenever
     another mod's reload listener logs an exception, and that exception is not ours."""
-    found, current = [], []
+    found, current, message = [], [], ''
     for line in text.splitlines() + ['']:
         stripped = line.strip()
         if stripped.startswith('at '):
@@ -340,9 +359,10 @@ def own_traces(text):
         if current:
             first = next((f for i, f in enumerate(current) if not f[3:].startswith(PLATFORM_PACKAGES)
                           and not (i > 0 and f[3:].startswith(PASS_THROUGH_FRAMES))), None)
-            if first and first[3:].startswith('com.otectus.immersivetanning'):
+            if first and first[3:].startswith('com.otectus.immersivetanning') and not message.endswith(EXPECTED_FAILURE):
                 found.append(first)
             current = []
+        message = stripped
     return found
 
 
