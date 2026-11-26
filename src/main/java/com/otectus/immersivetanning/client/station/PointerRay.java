@@ -72,6 +72,11 @@ public final class PointerRay {
         return new Local(origin, dir);
     }
 
+    /** The vertical field of view of the last frame, in degrees, or {@code fallback} before the first one. */
+    public static double fov(double fallback) {
+        return valid && PROJECTION.m11() > 0F ? Math.toDegrees(2.0 * Math.atan(1.0 / PROJECTION.m11())) : fallback;
+    }
+
     /** A world point on the GUI: {x, y}, or null when it is behind the camera. */
     @Nullable
     public static float[] project(Vec3 world) {

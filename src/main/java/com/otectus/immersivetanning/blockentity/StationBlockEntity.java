@@ -1,5 +1,6 @@
 package com.otectus.immersivetanning.blockentity;
 
+import com.otectus.immersivetanning.compat.diegesis.DiegesisSupport;
 import com.otectus.immersivetanning.work.StationLease;
 import com.otectus.immersivetanning.work.StationLeases;
 import net.minecraft.core.BlockPos;
@@ -93,6 +94,7 @@ public abstract class StationBlockEntity extends BlockEntity {
             operatorName = "";
             sync();
         }
+        DiegesisSupport.leaseEnded(this, lease);
         return true;
     }
 

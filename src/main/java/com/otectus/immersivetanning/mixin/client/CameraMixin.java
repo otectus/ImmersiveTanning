@@ -14,8 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Station focus owns the camera while it frames a task: applied at the end of the camera's own setup (after vanilla
  * and after other mods' updates of it), so exactly one update stands. The player's body is not drawn from the shot
  * (the view is not "detached"); everything else - the world, other players, lighting - renders as usual.
+ *
+ * <p>The priority makes it the last of them, after Diegesis's own hook (2000): where the built-in camera shows a view, a
+ * Diegesis camera on its way to or from the same shot is never seen. While Diegesis holds the view this does nothing.</p>
  */
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 2100)
 public abstract class CameraMixin {
     @Shadow
     private boolean detached;

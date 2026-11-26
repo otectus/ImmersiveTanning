@@ -10,11 +10,14 @@ public final class ClientConfig {
 
     public enum CameraMode { CINEMATIC, REDUCED_MOTION, STATIONARY }
 
+    public enum CinematicHost { DIEGESIS, BUILT_IN }
+
     public enum GestureMode { HOLD, TOGGLE }
 
     public enum HandVisuals { HANDS_AND_TOOLS, TOOLS_ONLY }
 
     public static final ForgeConfigSpec.EnumValue<CameraMode> CAMERA_MODE;
+    public static final ForgeConfigSpec.EnumValue<CinematicHost> CINEMATIC_HOST;
     public static final ForgeConfigSpec.DoubleValue TRANSITION_SECONDS;
     public static final ForgeConfigSpec.IntValue FOCUS_FOV;
     public static final ForgeConfigSpec.BooleanValue CAMERA_SWAY;
@@ -55,6 +58,9 @@ public final class ClientConfig {
         CAMERA_MODE = b.comment("CINEMATIC: the view leans in to each task. REDUCED_MOTION: the same framing without travel, sway or flourish.",
                         "STATIONARY: your normal view; the parts you work are larger targets and keyboard cycling selects them.")
                 .defineEnum("cameraMode", CameraMode.CINEMATIC);
+        CINEMATIC_HOST = b.comment("What shows the cinematic view. DIEGESIS: the Diegesis library, when it is installed here and on the server;",
+                        "otherwise, and for the other camera modes, the mod's own camera. BUILT_IN: always the mod's own camera.")
+                .defineEnum("cinematicHost", CinematicHost.DIEGESIS);
         TRANSITION_SECONDS = b.comment("How long the view takes to lean in or back (cinematic mode). Leaving always gives back control at once.")
                 .defineInRange("transitionSeconds", 0.35, 0.1, 1.0);
         FOCUS_FOV = b.comment("Vertical field of view of the working shots; 0 uses each station's own framing (about 50-58).")

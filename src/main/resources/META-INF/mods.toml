@@ -31,3 +31,16 @@ Leather is worked, not crafted. Flesh hides on the Tanner's Rack, steep them wit
     versionRange="[15.0,)"
     ordering="NONE"
     side="BOTH"
+
+# The cinematic view at the stations (compat/diegesis). Any version here on purpose: the loader refuses to start the game over
+# an optional mod outside its range. Releases outside modproperties.diegesisRange are left alone and the built-in camera is used.
+[[dependencies.${mod_id}]]
+    modId="diegesis"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[modproperties.${mod_id}]
+    diegesisRange="${diegesis_version_range}"
+    diegesisTested="${diegesis_version}"

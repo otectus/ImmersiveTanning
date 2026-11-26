@@ -1,6 +1,7 @@
 package com.otectus.immersivetanning.work;
 
 import com.otectus.immersivetanning.blockentity.StationBlockEntity;
+import com.otectus.immersivetanning.compat.diegesis.DiegesisSupport;
 import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.network.ModNetwork;
 import com.otectus.immersivetanning.network.packet.StationFocusPacket;
@@ -122,6 +123,7 @@ public final class StationLeases {
 
     public static void onServerStopping() {
         BY_PLAYER.clear();
+        DiegesisSupport.serverStopping();
     }
 
     private static Component message(String key) {

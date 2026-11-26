@@ -379,6 +379,7 @@
   "message.immersive_tanning.focus_hurt": "You were hurt and stepped back from the work.",
   "message.immersive_tanning.focus_no_room": "No room to lean in here: working from where you stand.",
   "message.immersive_tanning.focus_camera_mod": "Another mod is moving the camera: working from where you stand.",
+  "message.immersive_tanning.focus_host_failed": "Diegesis stopped working: the built-in view goes on.",
   "message.immersive_tanning.camera_mode.cinematic": "View: cinematic",
   "message.immersive_tanning.camera_mode.reduced_motion": "View: reduced motion",
   "message.immersive_tanning.camera_mode.stationary": "View: your own (stationary)",

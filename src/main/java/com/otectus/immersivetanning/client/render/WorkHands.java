@@ -3,6 +3,7 @@ package com.otectus.immersivetanning.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.otectus.immersivetanning.config.ClientConfig;
+import com.otectus.immersivetanning.client.station.PointerRay;
 import com.otectus.immersivetanning.client.station.StationFocus;
 import com.otectus.immersivetanning.station.StationFrame;
 import net.minecraft.client.Camera;
@@ -180,7 +181,7 @@ public final class WorkHands {
         Vec3 handWorld = StationFrame.pxToWorld(pos, facing, hand.x, hand.y, hand.z);
         Vec3 lookDir = new Vec3(look.x(), look.y(), look.z());
         double depth = Math.max(0.2, handWorld.subtract(camera.getPosition()).dot(lookDir));
-        double halfHeight = depth * Math.tan(Math.toRadians(StationFocus.fov(mc.options.fov().get()) * 0.5));
+        double halfHeight = depth * Math.tan(Math.toRadians(PointerRay.fov(mc.options.fov().get()) * 0.5));
         double aspect = mc.getWindow().getWidth() / (double) Math.max(1, mc.getWindow().getHeight());
         Vec3 anchorWorld = camera.getPosition().add(lookDir.scale(depth))
                 .add(new Vec3(left.x(), left.y(), left.z()).scale(side * halfHeight * aspect * 0.85))

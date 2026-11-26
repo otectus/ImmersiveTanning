@@ -65,10 +65,20 @@ public final class StationShots implements ResourceManagerReloadListener {
 
     /** The first shot of a task that fits where the station stands, or empty (work from the player's own view). */
     public static Optional<Shot> choose(Level level, BlockPos pos, Direction facing, Task task, @Nullable Entity viewer) {
-        for (Shot shot : shots.getOrDefault(task, DEFAULTS.get(task))) {
+        for (Shot shot : shots(task)) {
             if (clear(level, pos, facing, shot, viewer)) return Optional.of(shot);
         }
         return Optional.empty();
+    }
+
+    /** Every shot of a task, the preferred one first; never empty. */
+    public static List<Shot> shots(Task task) {
+        return shots.getOrDefault(task, DEFAULTS.get(task));
+    }
+
+    /** A name for one of a task's shots. */
+    public static String id(Task task, Shot shot) {
+        return task.name().toLowerCase(java.util.Locale.ROOT) + "_" + Math.max(0, shots(task).indexOf(shot));
     }
 
     /** Whether the camera stands in open air with a clear line to the work from its centre and near-plane corners. */
@@ -136,6 +146,7 @@ public final class StationShots implements ResourceManagerReloadListener {
             }
         }
         shots = loaded;
+        ViewHosts.shotsReloaded();
     }
 
     private static Vec3 vec(JsonArray a) {

@@ -13,6 +13,7 @@ import com.otectus.immersivetanning.network.packet.StationFocusPacket;
 import com.otectus.immersivetanning.station.StationFrame;
 import com.otectus.immersivetanning.work.WorkAction;
 import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -34,12 +35,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The native focus backend: the one owner of the camera and of input while the player works at a station.
+ * Station focus: the one owner of input while the player works at a station, and the built-in camera.
  *
  * <p>The server opens focus (a lease after a real use of the block); the client frames the task with an authored shot
  * attached to the block ({@link StationShots}), or keeps the player's own view (stationary mode, or when no shot fits).
  * The player's body stays where it stands - the camera never grants reach. Input is captured by an invisible screen
- * ({@link FocusScreen}) and routed to the station's {@link StationBehavior}.</p>
+ * ({@link FocusScreen}) and routed to the station's {@link StationBehavior}. The cinematic view may be shown by Diegesis
+ * instead of the built-in camera ({@link ViewHosts}); everything else here is the same for both.</p>
  *
  * <p>Focus ends at once on Escape, the inventory key, damage, death, a dimension change, being moved away, the station
  * changing or disappearing, a lost lease, or another screen taking over; the pause menu and chat only suspend it (any
@@ -78,6 +80,11 @@ public final class StationFocus {
         float transitionSeconds;
         @Nullable Pose last;
         int disagreement;
+        ViewHosts.Presenter presenter = ViewHosts.Presenter.BUILT_IN;
+        /** Client ticks the library's session has waited for the server's leave. */
+        int hostTicks;
+        /** Frames the library's camera has had to come to the shot. */
+        int followFrames;
 
         Session(StationFocusPacket p, LocalPlayer player) {
             this.pos = p.pos().immutable();
@@ -118,9 +125,11 @@ public final class StationFocus {
         }
         BlockEntity be = mc.level.getBlockEntity(p.pos());
         if (!(be instanceof StationBlockEntity)) return;
-        Pose current = session != null && session.last != null ? session.last : eyes(player, 1F, currentFov(mc));
-        if (session != null && !session.pos.equals(p.pos())) {
-            session.behavior.cancelGesture();
+        Session before = session;
+        Pose held = before == null ? null : held(before);
+        Pose current = held != null ? held : eyes(player, 1F, currentFov(mc));
+        if (before != null && !before.pos.equals(p.pos())) {
+            before.behavior.cancelGesture();
             send(WorkAction.RELEASE, 0, new int[0], new short[0], new short[0], null, null);
         }
         Session s = new Session(p, player);
@@ -129,12 +138,15 @@ public final class StationFocus {
         s.stationary = ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.STATIONARY;
         s.task = s.behavior.task();
         s.from = current;
+        s.last = held; // the field of view of the next frame is asked for before its camera is
         s.transitionStart = Util.getMillis();
         s.transitionSeconds = transition();
         frame(s, mc);
         session = s;
         exitFrom = null;
         PointerRay.invalidate();
+        if (before != null && before.pos.equals(s.pos) && before.instance == s.instance && before.lease == s.lease) ViewHosts.adopt(before, s);
+        else ViewHosts.present(s);
         if (!(mc.screen instanceof FocusScreen)) mc.setScreen(new FocusScreen());
         keepAlive(true);
         if (!s.operator) StationNotices.show(Component.translatable("message.immersive_tanning.watching_hint"), false);
@@ -148,8 +160,9 @@ public final class StationFocus {
         if (tellServer) send(WorkAction.RELEASE, 0, new int[0], new short[0], new short[0], null, null);
         session = null;
         Minecraft mc = Minecraft.getInstance();
-        if (s.last != null && !s.stationary && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC) {
-            exitFrom = s.last;
+        Pose held = held(s);
+        if (held != null && !s.stationary && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC) {
+            exitFrom = held;
             exitStart = Util.getMillis();
             exitSeconds = Math.min(0.3F, transition());
         }
@@ -198,8 +211,7 @@ public final class StationFocus {
         }
         Screen screen = mc.screen;
         if (screen != null && !(screen instanceof FocusScreen)) {
-            // The pause menu, chat and JEI's recipe view (opened from the pattern book) suspend focus; anything else ends it.
-            if (screen instanceof PauseScreen || screen instanceof ChatScreen || screen.getClass().getName().startsWith("mezz.jei.")) {
+            if (suspends(screen)) {
                 if (!s.suspended) {
                     s.suspended = true;
                     s.behavior.cancelGesture();
@@ -215,13 +227,22 @@ public final class StationFocus {
         s.behavior.tick();
         StationShots.Task task = s.behavior.task();
         if (task != s.task && !s.behavior.gestureActive()) {
-            s.from = s.last != null ? s.last : eyes(player, 1F, currentFov(mc));
+            Pose held = held(s);
+            s.from = held != null ? held : eyes(player, 1F, currentFov(mc));
             s.task = task;
             s.transitionStart = Util.getMillis();
             s.transitionSeconds = transition();
             frame(s, mc);
+            ViewHosts.reframed(s);
         }
+        ViewHosts.tick(s);
         keepAlive(false);
+    }
+
+    /** The pause menu, chat and JEI's recipe view (opened from the pattern book) suspend focus; any other screen ends it. */
+    static boolean suspends(@Nullable Screen screen) {
+        return screen instanceof PauseScreen || screen instanceof ChatScreen
+                || screen != null && screen.getClass().getName().startsWith("mezz.jei.");
     }
 
     @Nullable
@@ -275,16 +296,15 @@ public final class StationFocus {
         if (player == null) return null;
         Session s = session;
         if (s != null) {
-            if (s.shot == null || s.stationary) {
+            if (s.shot == null || s.stationary || ViewHosts.libraryDraws(s)) {
                 s.last = null;
                 return null;
             }
             Pose target = shotPose(s, s.shot);
-            if (!s.behavior.gestureActive() && ClientConfig.get(ClientConfig.CAMERA_SWAY)
-                    && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC) {
+            if (sways(s)) {
                 double t = Util.getMillis() / 1000.0;
-                target = new Pose(target.position().add(0, Math.sin(t * 0.9) * 0.0035, Math.cos(t * 0.7) * 0.0025),
-                        target.yaw() + (float) Math.sin(t * 0.55) * 0.12F, target.pitch() + (float) Math.sin(t * 0.8) * 0.1F, target.fov());
+                target = new Pose(target.position().add(swayOffset(s)), target.yaw() + (float) Math.sin(t * 0.55) * 0.12F,
+                        target.pitch() + (float) Math.sin(t * 0.8) * 0.1F, target.fov());
             }
             float e = ease(progress(s.transitionStart, s.transitionSeconds));
             Pose pose = lerp(s.from, target, e);
@@ -293,7 +313,7 @@ public final class StationFocus {
         }
         if (exitFrom != null) {
             float t = progress(exitStart, exitSeconds);
-            if (t >= 1F) {
+            if (t >= 1F || ViewHosts.elsewhere()) {
                 exitFrom = null;
                 return null;
             }
@@ -302,7 +322,43 @@ public final class StationFocus {
         return null;
     }
 
-    /** The field of view to use this frame (vanilla's when focus does not hold the camera). */
+    /** Not while the library's camera is to take over: it arrives exactly where the built-in one stands. */
+    private static boolean sways(Session s) {
+        return !s.behavior.gestureActive() && !ViewHosts.joining(s) && ClientConfig.get(ClientConfig.CAMERA_SWAY)
+                && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC;
+    }
+
+    /** The idle sway now, in blocks; none during a stroke or where it is off. */
+    static Vec3 swayOffset(Session s) {
+        if (!sways(s)) return Vec3.ZERO;
+        double t = Util.getMillis() / 1000.0;
+        return new Vec3(0, Math.sin(t * 0.9) * 0.0035, Math.cos(t * 0.7) * 0.0025);
+    }
+
+    /** Whether the built-in camera has ended its glide and stands at the shot. */
+    static boolean arrived(Session s) {
+        return progress(s.transitionStart, s.transitionSeconds) >= 1F;
+    }
+
+    /** Where the camera stands now for a session, whoever shows it; null when that is the player's own view. */
+    @Nullable
+    private static Pose held(Session s) {
+        if (!ViewHosts.libraryDraws(s)) return s.last;
+        Minecraft mc = Minecraft.getInstance();
+        Camera camera = mc.gameRenderer.getMainCamera();
+        return new Pose(camera.getPosition(), camera.getYRot(), camera.getXRot(), (float) PointerRay.fov(currentFov(mc)));
+    }
+
+    /** The built-in camera takes a view up again, from where the library's camera stands. */
+    static void resume(Session s) {
+        Pose held = held(s);
+        if (held != null) s.from = held;
+        s.last = held; // the next station may be opened before another frame is drawn
+        s.transitionStart = Util.getMillis();
+        s.transitionSeconds = transition();
+    }
+
+    /** The field of view to use this frame (vanilla's when the built-in camera does not hold the view). */
     public static double fov(double vanilla) {
         Session s = session;
         if (s != null && s.last != null && s.shot != null && !s.stationary) return s.last.fov();
@@ -370,7 +426,7 @@ public final class StationFocus {
                 ? (float) (double) ClientConfig.get(ClientConfig.TRANSITION_SECONDS) : 0F;
     }
 
-    /** Whether focus currently drives the camera (vanilla view bobbing and the block outline are then off). */
+    /** Whether a shot is held, whoever shows it (vanilla view bobbing and other mods' camera angles are then off). */
     public static boolean ownsCamera() {
         Session s = session;
         return (s != null && s.shot != null && !s.stationary) || exitFrom != null;
@@ -408,11 +464,14 @@ public final class StationFocus {
         ClientConfig.SPEC.save();
         Session s = session;
         if (s != null) {
+            Pose held = held(s);
             s.stationary = next == ClientConfig.CameraMode.STATIONARY;
-            s.from = s.last != null ? s.last : s.from;
+            s.from = held != null ? held : s.from;
             s.transitionStart = Util.getMillis();
             s.transitionSeconds = transition();
             frame(s, Minecraft.getInstance());
+            if (next == ClientConfig.CameraMode.CINEMATIC) ViewHosts.present(s);
+            else ViewHosts.takeBack(s, "the camera mode is " + next);
         }
         StationNotices.show(Component.translatable("message.immersive_tanning.camera_mode." + next.name().toLowerCase(java.util.Locale.ROOT)), false);
     }
@@ -443,6 +502,7 @@ public final class StationFocus {
     public static void noteAck(com.otectus.immersivetanning.network.packet.StationAckPacket packet) {
         if (packet.accepted()) return;
         WorkAction action = SENT[packet.sequence() & (SENT.length - 1)];
+        if (action == WorkAction.PRESENT) ViewHosts.refused();
         lastRefusal = (action == null ? "?" : action.name()) + " #" + packet.sequence() + " refused with code " + packet.code();
     }
 
@@ -460,6 +520,7 @@ public final class StationFocus {
     public static void reset() {
         session = null;
         exitFrom = null;
+        ViewHosts.reset();
         FocusCursor.reset();
         PointerRay.invalidate();
     }

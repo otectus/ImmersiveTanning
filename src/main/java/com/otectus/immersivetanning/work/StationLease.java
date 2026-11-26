@@ -82,6 +82,17 @@ public final class StationLease {
         return lastSequence;
     }
 
+    private boolean hosted;
+
+    /** Whether Diegesis presents this lease's view: a session was admitted for it and has not ended (compat/diegesis). */
+    public boolean hosted() {
+        return hosted;
+    }
+
+    public void setHosted(boolean hosted) {
+        this.hosted = hosted;
+    }
+
     private boolean unthrottled;
 
     /**

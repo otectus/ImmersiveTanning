@@ -29,6 +29,7 @@ public final class ClientSetup {
                 ItemProperties.register(item, ImmersiveTanning.id("size"),
                         (stack, level, entity, seed) -> ProcessedHideItem.data(stack).size().ordinal() / 2F);
             }
+            com.otectus.immersivetanning.client.station.ViewHosts.init();
         });
     }
 

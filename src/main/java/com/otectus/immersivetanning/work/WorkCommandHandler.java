@@ -4,6 +4,7 @@ import com.otectus.immersivetanning.blockentity.LeatherworkersBenchBlockEntity;
 import com.otectus.immersivetanning.blockentity.StationBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersVatBlockEntity;
+import com.otectus.immersivetanning.compat.diegesis.DiegesisSupport;
 import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.network.packet.OperatorPosePacket;
 import com.otectus.immersivetanning.network.packet.StationAckPacket;
@@ -83,6 +84,8 @@ public final class WorkCommandHandler {
             return;
         } else if (p.action() == WorkAction.SELECT_SLOT) {
             reply = selectSlot(player, p.arg(0, -1)) ? Reply.OK : Reply.refused(StationAckPacket.REFUSED);
+        } else if (p.action() == WorkAction.PRESENT) {
+            reply = present(player, station, lease, p.arg(0, 0) == 1) ? Reply.OK : Reply.refused(StationAckPacket.REFUSED);
         } else if (!lease.operating()) {
             reply = Reply.refused(StationAckPacket.REFUSED);
         } else if (station instanceof TannersRackBlockEntity rack) {
@@ -124,6 +127,16 @@ public final class WorkCommandHandler {
         inv.setItem(slot, held);
         inv.setItem(inv.selected, wanted);
         inv.setChanged();
+        return true;
+    }
+
+    /**
+     * Who shows the view, to an operator or a watcher alike: Diegesis, for which one session is admitted, or the built-in
+     * camera. Presentation only: the lease, its role and everything it may do stay as they are.
+     */
+    private static boolean present(ServerPlayer player, StationBlockEntity station, StationLease lease, boolean library) {
+        if (library) return DiegesisSupport.request(player, station, lease);
+        DiegesisSupport.handOver(player, station, lease);
         return true;
     }
 

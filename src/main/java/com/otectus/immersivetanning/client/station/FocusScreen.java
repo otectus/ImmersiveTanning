@@ -145,9 +145,9 @@ public final class FocusScreen extends Screen {
         if (drawer && drawerClick(x, y)) return true;
         if (b.hudClick(x, y, button)) return true;
         if (b.hudCovers(x, y)) return true;
-        InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
-        boolean primary = minecraft.options.keyAttack.isActiveAndMatches(key) || (button == 0 && !minecraft.options.keyUse.isActiveAndMatches(key));
-        boolean secondary = !primary && (minecraft.options.keyUse.isActiveAndMatches(key) || button == 1);
+        // By the binding alone: Forge counts attack and chat as active only "in game", which is never under a screen.
+        boolean primary = minecraft.options.keyAttack.matchesMouse(button) || (button == 0 && !minecraft.options.keyUse.matchesMouse(button));
+        boolean secondary = !primary && (minecraft.options.keyUse.matchesMouse(button) || button == 1);
         if (!gate.click(Util.getMillis())) return true;
         point(x, y);
         if (primary) {
@@ -213,9 +213,12 @@ public final class FocusScreen extends Screen {
             if (minecraft.player != null) minecraft.setScreen(new InventoryScreen(minecraft.player));
             return true;
         }
-        if (minecraft.options.keyChat.isActiveAndMatches(k)) {
+        if (minecraft.options.keyChat.matches(key, scan)) {
             if (pressing) release();
-            minecraft.setScreen(new ChatScreen(""));
+            // Not before the key's character has come and gone: chat would open with it typed.
+            minecraft.tell(() -> {
+                if (minecraft.screen == this) minecraft.setScreen(new ChatScreen(""));
+            });
             return true;
         }
         if (b == null) return false;
