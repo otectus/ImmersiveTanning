@@ -471,9 +471,58 @@ def work_props():
     return im
 
 
+def _frame(d, x, y, size, fill, edge, top=None, bottom=None):
+    """A size x size nine-slice cell: a 1px edge, an optional inner top highlight and bottom shade, a flat fill."""
+    d.rectangle((x, y, x + size - 1, y + size - 1), fill=edge)
+    d.rectangle((x + 1, y + 1, x + size - 2, y + size - 2), fill=fill)
+    if top is not None:
+        d.line((x + 1, y + 1, x + size - 2, y + 1), fill=top)
+    if bottom is not None:
+        d.line((x + 1, y + size - 2, x + size - 2, y + size - 2), fill=bottom)
+
+
+def gui_hud():
+    """256px sheet (vanilla blit size) of the focus HUD's own surfaces, the things Minecraft has no texture for:
+    translucent plates over the world, the recessed dark display, the search field, step chips and the tension
+    gauge's marker, tick and zone patterns. Buttons, slots, panels and bars use Minecraft's own textures.
+
+    Row 0 (16px cells): plate, high-contrast plate, dark display, field, focused field.
+    Row 1 (16px cells): step chip done, done (colorblind-safe), active, still to come.
+    Row 2: marker 4x14 at (0,32), tick 3x5 at (8,32), dots tile 4x6 at (16,32), hatch tile 3x6 at (24,32)."""
+    im, d = canvas((256, 256))
+    _frame(d, 0, 0, 16, (16, 16, 16, 160), (0, 0, 0, 200), top=(255, 255, 255, 28), bottom=(0, 0, 0, 120))
+    _frame(d, 16, 0, 16, (0, 0, 0, 240), (255, 255, 255, 255))
+    # The dark display: a vanilla slot's bevel (dark top-left, white bottom-right, grey corners) round a dark well.
+    d.rectangle((32, 0, 47, 15), fill=(139, 139, 139, 255))
+    d.line((32, 0, 46, 0), fill=(55, 55, 55, 255))
+    d.line((32, 0, 32, 14), fill=(55, 55, 55, 255))
+    d.line((33, 15, 47, 15), fill=(255, 255, 255, 255))
+    d.line((47, 1, 47, 15), fill=(255, 255, 255, 255))
+    d.rectangle((33, 1, 46, 14), fill=(38, 38, 38, 255))
+    d.line((33, 1, 46, 1), fill=(24, 24, 24, 255))
+    # The search field as Minecraft draws its text fields: a grey (white when focused) rim round black.
+    _frame(d, 48, 0, 16, (0, 0, 0, 255), (160, 160, 160, 255))
+    _frame(d, 64, 0, 16, (0, 0, 0, 255), (255, 255, 255, 255))
+    # Step chips: translucent fill, opaque rim, a faint highlight under the top edge.
+    _frame(d, 0, 16, 16, (50, 94, 50, 192), (126, 200, 122, 255), top=(255, 255, 255, 36))
+    _frame(d, 16, 16, 16, (42, 92, 122, 192), (108, 196, 255, 255), top=(255, 255, 255, 36))
+    _frame(d, 32, 16, 16, (90, 66, 32, 208), (255, 216, 120, 255), top=(255, 255, 255, 44))
+    _frame(d, 48, 16, 16, (16, 16, 16, 160), (96, 96, 96, 255))
+    # Gauge marker (white needle, dark rim) and the ideal tick.
+    d.rectangle((0, 32, 3, 45), fill=(20, 20, 20, 255))
+    d.rectangle((1, 33, 2, 44), fill=(255, 255, 255, 255))
+    d.rectangle((8, 32, 10, 36), fill=(20, 20, 20, 255))
+    d.line((9, 32, 9, 35), fill=(255, 255, 255, 255))
+    # Zone patterns, tiled over the gauge so its zones read without colour: dots (slack) and hatching (puckered).
+    d.rectangle((16, 34, 17, 35), fill=(255, 255, 255, 96))
+    d.line((24, 32, 24, 37), fill=(0, 0, 0, 96))
+    return im
+
+
 def textures():
-    # The screens are drawn from Minecraft's own GUI textures; there is no themed frame or slot any more.
+    # The screens are drawn from Minecraft's own GUI textures; gui/hud.png holds only what Minecraft has no texture for.
     out = dict(hide_items())
+    out['gui/hud.png'] = gui_hud()
     out['item/supple_leather.png'] = supple_leather()
     out['item/harness_leather.png'] = harness_leather()
     out['item/hardened_leather.png'] = hardened_leather()

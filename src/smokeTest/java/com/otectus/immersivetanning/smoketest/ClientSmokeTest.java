@@ -80,10 +80,9 @@ import java.util.Map;
 
 /**
  * Drives a dev client from the title screen into a fresh flat world, checks that Immersive Tanning built its data,
- * stages every station state, tours each in the focused view with real input ({@link FocusTour}), checks who shows that view
- * and what it may never change ({@link HostTour}), photographs the screens that remain (tooltips, inventory, JEI), plays the
- * tannery through ({@link TanneryPlaythrough}), writes {@code smoketest-result.json} and quits. Screenshots land in
- * {@code run/screenshots/smoketest_*.png}.
+ * stages every station state, tours each in the focused view with real input ({@link FocusTour}), photographs the
+ * screens that remain (tooltips, inventory, JEI), plays the tannery through ({@link TanneryPlaythrough}), writes
+ * {@code smoketest-result.json} and quits. Screenshots land in {@code run/screenshots/smoketest_*.png}.
  */
 @Mod.EventBusSubscriber(modid = SmokeTestAgent.MOD_ID, value = Dist.CLIENT)
 public final class ClientSmokeTest {
@@ -106,7 +105,6 @@ public final class ClientSmokeTest {
     private static int quietTicks;
     /** Ticks the timeline waited while the focus tour ran. */
     private static int paused;
-    private static boolean failureToured;
     private static BlockPos base;
 
     @SubscribeEvent
@@ -122,7 +120,6 @@ public final class ClientSmokeTest {
                     mc.options.enableVsync().set(false);
                     mc.options.framerateLimit().set(120);
                     mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-                    if (HostTour.ENABLED) ClientConfig.CINEMATIC_HOST.set(HostTour.LIBRARY ? ClientConfig.CinematicHost.DIEGESIS : ClientConfig.CinematicHost.BUILT_IN);
                     mc.getToasts().clear();
                     sizeWindow(mc);
                 }
@@ -151,11 +148,6 @@ public final class ClientSmokeTest {
             }
             if (FocusTour.running()) {
                 FocusTour.tick();
-                paused++;
-                return;
-            }
-            if (HostTour.running()) {
-                HostTour.tick();
                 paused++;
                 return;
             }
@@ -252,10 +244,6 @@ public final class ClientSmokeTest {
                 mc.options.hideGui = false;
                 FocusTour.start(base, checks);
             }
-            // Who shows it, and what that may never change.
-            case 238 -> {
-                if (HostTour.ENABLED) HostTour.start(base, checks, false);
-            }
             case 240 -> mc.setScreen(new TooltipSheet());
             case 252 -> shot(mc, "smoketest_tooltips");
             case 254 -> mc.setScreen(new InventoryScreen(mc.player));
@@ -324,13 +312,7 @@ public final class ClientSmokeTest {
             }
             default -> {
                 if (t > 408 && TanneryPlaythrough.tick(mc)) {
-                    // Last of all, because it lasts for the rest of the game: the library failing in the middle of a view.
-                    if (HostTour.LIBRARY && !failureToured) {
-                        failureToured = true;
-                        HostTour.start(base, checks, true);
-                    } else {
-                        finish(mc, allPassed(), "complete");
-                    }
+                    finish(mc, allPassed(), "complete");
                 }
             }
         }

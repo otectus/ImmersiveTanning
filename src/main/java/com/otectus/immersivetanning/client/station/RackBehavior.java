@@ -537,23 +537,21 @@ public final class RackBehavior extends StationBehavior {
                         guide.add(Component.translatable("hint.immersive_tanning.challenge"));
                     }
                     boolean rough = surface.canFinishRoughly() && !surface.isComplete();
-                    // The hide's own actions sit at the top right, never over the hide where a stroke may start.
-                    int bx = width - 6;
-                    if (rough && session.operator) {
-                        Component label = Component.translatable("button.immersive_tanning.finish_roughly", FocusKeys.FINISH.getTranslatedKeyMessage(),
-                                Scores.label(surface.score()));
-                        bx -= font.width(label) + 10;
-                        buttons.add(Hud.button(g, font, "rough", label, bx, 6, true, mouseX >= bx && mouseX < bx + font.width(label) + 10
-                                && mouseY >= 6 && mouseY < 20));
-                        bx -= 4;
-                    }
+                    // The hide's own actions sit at the top right, never over the hide where a stroke may start;
+                    // one per row, cut to the screen, when the window is too narrow for a single row.
+                    List<String> ids = new ArrayList<>();
+                    List<Component> labels = new ArrayList<>();
                     FleshingWork work = rack.work();
                     if (session.operator && work != null && work.started() && work.ownedBy(Minecraft.getInstance().player.getUUID())) {
-                        Component label = Component.translatable("button.immersive_tanning.hand_off");
-                        bx -= font.width(label) + 10;
-                        buttons.add(Hud.button(g, font, "handoff", label, bx, 6, true, mouseX >= bx && mouseX < bx + font.width(label) + 10
-                                && mouseY >= 6 && mouseY < 20));
+                        ids.add("handoff");
+                        labels.add(Component.translatable("button.immersive_tanning.hand_off"));
                     }
+                    if (rough && session.operator) {
+                        ids.add("rough");
+                        labels.add(Component.translatable("button.immersive_tanning.finish_roughly", FocusKeys.FINISH.getTranslatedKeyMessage(),
+                                Scores.label(surface.score())));
+                    }
+                    Hud.topRight(g, font, ids, labels, width, 6, 6, mouseX, mouseY, buttons);
                 }
             }
             case SCRAPED -> guide.add(Component.translatable("hint.immersive_tanning.scraped"));

@@ -13,7 +13,6 @@ import com.otectus.immersivetanning.network.packet.StationFocusPacket;
 import com.otectus.immersivetanning.station.StationFrame;
 import com.otectus.immersivetanning.work.WorkAction;
 import net.minecraft.Util;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -40,8 +39,7 @@ import java.util.Optional;
  * <p>The server opens focus (a lease after a real use of the block); the client frames the task with an authored shot
  * attached to the block ({@link StationShots}), or keeps the player's own view (stationary mode, or when no shot fits).
  * The player's body stays where it stands - the camera never grants reach. Input is captured by an invisible screen
- * ({@link FocusScreen}) and routed to the station's {@link StationBehavior}. The cinematic view may be shown by Diegesis
- * instead of the built-in camera ({@link ViewHosts}); everything else here is the same for both.</p>
+ * ({@link FocusScreen}) and routed to the station's {@link StationBehavior}.</p>
  *
  * <p>Focus ends at once on Escape, the inventory key, damage, death, a dimension change, being moved away, the station
  * changing or disappearing, a lost lease, or another screen taking over; the pause menu and chat only suspend it (any
@@ -80,11 +78,6 @@ public final class StationFocus {
         float transitionSeconds;
         @Nullable Pose last;
         int disagreement;
-        ViewHosts.Presenter presenter = ViewHosts.Presenter.BUILT_IN;
-        /** Client ticks the library's session has waited for the server's leave. */
-        int hostTicks;
-        /** Frames the library's camera has had to come to the shot. */
-        int followFrames;
 
         Session(StationFocusPacket p, LocalPlayer player) {
             this.pos = p.pos().immutable();
@@ -126,7 +119,7 @@ public final class StationFocus {
         BlockEntity be = mc.level.getBlockEntity(p.pos());
         if (!(be instanceof StationBlockEntity)) return;
         Session before = session;
-        Pose held = before == null ? null : held(before);
+        Pose held = before == null ? null : before.last;
         Pose current = held != null ? held : eyes(player, 1F, currentFov(mc));
         if (before != null && !before.pos.equals(p.pos())) {
             before.behavior.cancelGesture();
@@ -145,8 +138,6 @@ public final class StationFocus {
         session = s;
         exitFrom = null;
         PointerRay.invalidate();
-        if (before != null && before.pos.equals(s.pos) && before.instance == s.instance && before.lease == s.lease) ViewHosts.adopt(before, s);
-        else ViewHosts.present(s);
         if (!(mc.screen instanceof FocusScreen)) mc.setScreen(new FocusScreen());
         keepAlive(true);
         if (!s.operator) StationNotices.show(Component.translatable("message.immersive_tanning.watching_hint"), false);
@@ -160,7 +151,7 @@ public final class StationFocus {
         if (tellServer) send(WorkAction.RELEASE, 0, new int[0], new short[0], new short[0], null, null);
         session = null;
         Minecraft mc = Minecraft.getInstance();
-        Pose held = held(s);
+        Pose held = s.last;
         if (held != null && !s.stationary && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC) {
             exitFrom = held;
             exitStart = Util.getMillis();
@@ -227,15 +218,13 @@ public final class StationFocus {
         s.behavior.tick();
         StationShots.Task task = s.behavior.task();
         if (task != s.task && !s.behavior.gestureActive()) {
-            Pose held = held(s);
+            Pose held = s.last;
             s.from = held != null ? held : eyes(player, 1F, currentFov(mc));
             s.task = task;
             s.transitionStart = Util.getMillis();
             s.transitionSeconds = transition();
             frame(s, mc);
-            ViewHosts.reframed(s);
         }
-        ViewHosts.tick(s);
         keepAlive(false);
     }
 
@@ -296,7 +285,7 @@ public final class StationFocus {
         if (player == null) return null;
         Session s = session;
         if (s != null) {
-            if (s.shot == null || s.stationary || ViewHosts.libraryDraws(s)) {
+            if (s.shot == null || s.stationary) {
                 s.last = null;
                 return null;
             }
@@ -313,7 +302,7 @@ public final class StationFocus {
         }
         if (exitFrom != null) {
             float t = progress(exitStart, exitSeconds);
-            if (t >= 1F || ViewHosts.elsewhere()) {
+            if (t >= 1F) {
                 exitFrom = null;
                 return null;
             }
@@ -322,9 +311,8 @@ public final class StationFocus {
         return null;
     }
 
-    /** Not while the library's camera is to take over: it arrives exactly where the built-in one stands. */
     private static boolean sways(Session s) {
-        return !s.behavior.gestureActive() && !ViewHosts.joining(s) && ClientConfig.get(ClientConfig.CAMERA_SWAY)
+        return !s.behavior.gestureActive() && ClientConfig.get(ClientConfig.CAMERA_SWAY)
                 && ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.CINEMATIC;
     }
 
@@ -335,30 +323,7 @@ public final class StationFocus {
         return new Vec3(0, Math.sin(t * 0.9) * 0.0035, Math.cos(t * 0.7) * 0.0025);
     }
 
-    /** Whether the built-in camera has ended its glide and stands at the shot. */
-    static boolean arrived(Session s) {
-        return progress(s.transitionStart, s.transitionSeconds) >= 1F;
-    }
-
-    /** Where the camera stands now for a session, whoever shows it; null when that is the player's own view. */
-    @Nullable
-    private static Pose held(Session s) {
-        if (!ViewHosts.libraryDraws(s)) return s.last;
-        Minecraft mc = Minecraft.getInstance();
-        Camera camera = mc.gameRenderer.getMainCamera();
-        return new Pose(camera.getPosition(), camera.getYRot(), camera.getXRot(), (float) PointerRay.fov(currentFov(mc)));
-    }
-
-    /** The built-in camera takes a view up again, from where the library's camera stands. */
-    static void resume(Session s) {
-        Pose held = held(s);
-        if (held != null) s.from = held;
-        s.last = held; // the next station may be opened before another frame is drawn
-        s.transitionStart = Util.getMillis();
-        s.transitionSeconds = transition();
-    }
-
-    /** The field of view to use this frame (vanilla's when the built-in camera does not hold the view). */
+    /** The field of view to use this frame (vanilla's when focus does not hold the view). */
     public static double fov(double vanilla) {
         Session s = session;
         if (s != null && s.last != null && s.shot != null && !s.stationary) return s.last.fov();
@@ -464,14 +429,12 @@ public final class StationFocus {
         ClientConfig.SPEC.save();
         Session s = session;
         if (s != null) {
-            Pose held = held(s);
+            Pose held = s.last;
             s.stationary = next == ClientConfig.CameraMode.STATIONARY;
             s.from = held != null ? held : s.from;
             s.transitionStart = Util.getMillis();
             s.transitionSeconds = transition();
             frame(s, Minecraft.getInstance());
-            if (next == ClientConfig.CameraMode.CINEMATIC) ViewHosts.present(s);
-            else ViewHosts.takeBack(s, "the camera mode is " + next);
         }
         StationNotices.show(Component.translatable("message.immersive_tanning.camera_mode." + next.name().toLowerCase(java.util.Locale.ROOT)), false);
     }
@@ -502,7 +465,6 @@ public final class StationFocus {
     public static void noteAck(com.otectus.immersivetanning.network.packet.StationAckPacket packet) {
         if (packet.accepted()) return;
         WorkAction action = SENT[packet.sequence() & (SENT.length - 1)];
-        if (action == WorkAction.PRESENT) ViewHosts.refused();
         lastRefusal = (action == null ? "?" : action.name()) + " #" + packet.sequence() + " refused with code " + packet.code();
     }
 
@@ -520,7 +482,6 @@ public final class StationFocus {
     public static void reset() {
         session = null;
         exitFrom = null;
-        ViewHosts.reset();
         FocusCursor.reset();
         PointerRay.invalidate();
     }

@@ -3,528 +3,159 @@
   "panels": [
     {
       "id": "left_leg",
+      "group": "legs",
       "outline": [
-        [
-          0.08,
-          0.03
-        ],
-        [
-          0.85,
-          0.03
-        ],
-        [
-          0.86,
-          0.17
-        ],
-        [
-          0.9,
-          0.29
-        ],
-        [
-          0.98,
-          0.38
-        ],
-        [
-          0.84,
-          0.47
-        ],
-        [
-          0.82,
-          0.7
-        ],
-        [
-          0.76,
-          0.98
-        ],
-        [
-          0.13,
-          0.98
-        ],
-        [
-          0.08,
-          0.7
-        ],
-        [
-          0.02,
-          0.42
-        ],
-        [
-          0.04,
-          0.18
-        ]
+        [0.08, 0.04], [0.86, 0.04], [0.88, 0.22], [0.95, 0.38],
+        [0.82, 0.48], [0.78, 0.96], [0.12, 0.96], [0.06, 0.48]
       ],
-      "size": [
-        0.28,
-        0.56
-      ],
-      "layout": [
-        0.27,
-        0.43
-      ],
+      "size": [0.24, 0.48],
+      "layout": [0.27, 0.44],
       "layout_rotation_deg": 15
     },
     {
       "id": "right_leg",
+      "group": "legs",
       "outline": [
-        [
-          0.96,
-          0.18
-        ],
-        [
-          0.98,
-          0.42
-        ],
-        [
-          0.92,
-          0.7
-        ],
-        [
-          0.87,
-          0.98
-        ],
-        [
-          0.24,
-          0.98
-        ],
-        [
-          0.18,
-          0.7
-        ],
-        [
-          0.16,
-          0.47
-        ],
-        [
-          0.02,
-          0.38
-        ],
-        [
-          0.1,
-          0.29
-        ],
-        [
-          0.14,
-          0.17
-        ],
-        [
-          0.15,
-          0.03
-        ],
-        [
-          0.92,
-          0.03
-        ]
+        [0.14, 0.04], [0.92, 0.04], [0.94, 0.48], [0.88, 0.96],
+        [0.22, 0.96], [0.18, 0.48], [0.05, 0.38], [0.12, 0.22]
       ],
-      "size": [
-        0.28,
-        0.56
-      ],
-      "layout": [
-        0.73,
-        0.43
-      ],
+      "size": [0.24, 0.48],
+      "layout": [0.73, 0.44],
       "layout_rotation_deg": -15
     },
     {
       "id": "waistband",
+      "group": "waist",
+      "depends_on": ["left_leg", "right_leg"],
       "outline": [
-        [
-          0.02,
-          0.1
-        ],
-        [
-          0.98,
-          0.1
-        ],
-        [
-          0.98,
-          0.9
-        ],
-        [
-          0.02,
-          0.9
-        ]
+        [0.04, 0.12], [0.96, 0.12], [0.96, 0.88], [0.04, 0.88]
       ],
-      "size": [
-        0.6,
-        0.1
-      ],
-      "layout": [
-        0.5,
-        0.88
-      ],
+      "size": [0.54, 0.09],
+      "layout": [0.50, 0.86],
       "layout_rotation_deg": 0
     }
   ],
   "cuts": [
     {
-      "id": "rise_left",
+      "id": "left_leg_cut",
       "panel": "left_leg",
       "path": [
-        [
-          0.85,
-          0.03
-        ],
-        [
-          0.86,
-          0.17
-        ],
-        [
-          0.9,
-          0.29
-        ],
-        [
-          0.98,
-          0.38
-        ],
-        [
-          0.84,
-          0.47
-        ]
+        [0.08, 0.04], [0.86, 0.04], [0.88, 0.22], [0.95, 0.38],
+        [0.82, 0.48], [0.78, 0.96], [0.12, 0.96], [0.06, 0.48],
+        [0.08, 0.04]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "rise_right",
+      "id": "right_leg_cut",
       "panel": "right_leg",
       "path": [
-        [
-          0.15000000000000002,
-          0.03
-        ],
-        [
-          0.14,
-          0.17
-        ],
-        [
-          0.09999999999999998,
-          0.29
-        ],
-        [
-          0.020000000000000018,
-          0.38
-        ],
-        [
-          0.16000000000000003,
-          0.47
-        ]
+        [0.14, 0.04], [0.92, 0.04], [0.94, 0.48], [0.88, 0.96],
+        [0.22, 0.96], [0.18, 0.48], [0.05, 0.38], [0.12, 0.22],
+        [0.14, 0.04]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "inseam_left",
-      "panel": "left_leg",
-      "path": [
-        [
-          0.84,
-          0.47
-        ],
-        [
-          0.82,
-          0.7
-        ],
-        [
-          0.76,
-          0.98
-        ],
-        [
-          0.13,
-          0.98
-        ]
-      ],
-      "tolerance": 0.035
-    },
-    {
-      "id": "inseam_right",
-      "panel": "right_leg",
-      "path": [
-        [
-          0.16000000000000003,
-          0.47
-        ],
-        [
-          0.18000000000000005,
-          0.7
-        ],
-        [
-          0.24,
-          0.98
-        ],
-        [
-          0.87,
-          0.98
-        ]
-      ],
-      "tolerance": 0.035
-    },
-    {
-      "id": "waistband",
+      "id": "waistband_cut",
       "panel": "waistband",
       "path": [
-        [
-          0.02,
-          0.1
-        ],
-        [
-          0.98,
-          0.1
-        ],
-        [
-          0.98,
-          0.9
-        ]
+        [0.04, 0.12], [0.96, 0.12], [0.96, 0.88], [0.04, 0.88], [0.04, 0.12]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     }
   ],
   "assembly": [
     {
       "panel": "left_leg",
       "anchor": "leg_form",
-      "target": [
-        0.36,
-        0.58
-      ],
+      "target": [0.38, 0.60],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
       "panel": "right_leg",
       "anchor": "leg_form",
-      "target": [
-        0.64,
-        0.58
-      ],
+      "target": [0.62, 0.60],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
       "panel": "waistband",
       "anchor": "waistband_form",
-      "target": [
-        0.5,
-        0.235
-      ],
+      "target": [0.50, 0.31],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     }
   ],
   "joins": [
     {
       "id": "rise",
-      "a": {
-        "panel": "left_leg",
-        "path": [
-          [
-            0.79,
-            0.08
-          ],
-          [
-            0.8,
-            0.18
-          ],
-          [
-            0.84,
-            0.3
-          ],
-          [
-            0.89,
-            0.38
-          ]
-        ]
-      },
-      "b": {
-        "panel": "right_leg",
-        "path": [
-          [
-            0.21,
-            0.08
-          ],
-          [
-            0.2,
-            0.18
-          ],
-          [
-            0.16,
-            0.3
-          ],
-          [
-            0.11,
-            0.38
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.165,
-        "ideal": 0.21,
-        "max": 0.265
-      }
+      "group": "legs",
+      "kind": "seam",
+      "a": { "panel": "left_leg", "path": [[0.82, 0.12], [0.88, 0.38]] },
+      "b": { "panel": "right_leg", "path": [[0.18, 0.12], [0.12, 0.38]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
       "id": "left_inseam",
-      "a": {
-        "panel": "left_leg",
-        "path": [
-          [
-            0.76,
-            0.5
-          ],
-          [
-            0.74,
-            0.7
-          ],
-          [
-            0.68,
-            0.91
-          ]
-        ]
-      },
-      "b": {
-        "panel": "left_leg",
-        "path": [
-          [
-            0.66,
-            0.5
-          ],
-          [
-            0.64,
-            0.7
-          ],
-          [
-            0.58,
-            0.91
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.185,
-        "ideal": 0.23,
-        "max": 0.285
-      }
+      "group": "legs",
+      "kind": "fold",
+      "a": { "panel": "left_leg", "path": [[0.76, 0.52], [0.72, 0.90]] },
+      "b": { "panel": "left_leg", "path": [[0.64, 0.52], [0.60, 0.90]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
       "id": "right_inseam",
-      "a": {
-        "panel": "right_leg",
-        "path": [
-          [
-            0.24,
-            0.5
-          ],
-          [
-            0.26,
-            0.7
-          ],
-          [
-            0.32,
-            0.91
-          ]
-        ]
-      },
-      "b": {
-        "panel": "right_leg",
-        "path": [
-          [
-            0.34,
-            0.5
-          ],
-          [
-            0.36,
-            0.7
-          ],
-          [
-            0.42,
-            0.91
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.185,
-        "ideal": 0.23,
-        "max": 0.285
-      }
+      "group": "legs",
+      "kind": "fold",
+      "a": { "panel": "right_leg", "path": [[0.36, 0.90], [0.40, 0.52]] },
+      "b": { "panel": "right_leg", "path": [[0.24, 0.90], [0.28, 0.52]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
+    },
+    {
+      "id": "left_outer",
+      "group": "legs",
+      "kind": "fold",
+      "a": { "panel": "left_leg", "path": [[0.16, 0.90], [0.14, 0.52]] },
+      "b": { "panel": "left_leg", "path": [[0.28, 0.90], [0.26, 0.52]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
+    },
+    {
+      "id": "right_outer",
+      "group": "legs",
+      "kind": "fold",
+      "a": { "panel": "right_leg", "path": [[0.86, 0.52], [0.84, 0.90]] },
+      "b": { "panel": "right_leg", "path": [[0.74, 0.52], [0.72, 0.90]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
       "id": "waist_left",
-      "a": {
-        "panel": "waistband",
-        "path": [
-          [
-            0.1,
-            0.75
-          ],
-          [
-            0.42,
-            0.75
-          ]
-        ]
-      },
-      "b": {
-        "panel": "left_leg",
-        "path": [
-          [
-            0.143,
-            0.09
-          ],
-          [
-            0.829,
-            0.09
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.145,
-        "ideal": 0.19,
-        "max": 0.245
-      }
+      "group": "waist",
+      "kind": "seam",
+      "a": { "panel": "waistband", "path": [[0.10, 0.78], [0.42, 0.78]] },
+      "b": { "panel": "left_leg", "path": [[0.14, 0.10], [0.82, 0.10]] },
+      "actions": 2,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
     },
     {
       "id": "waist_right",
-      "a": {
-        "panel": "waistband",
-        "path": [
-          [
-            0.58,
-            0.75
-          ],
-          [
-            0.9,
-            0.75
-          ]
-        ]
-      },
-      "b": {
-        "panel": "right_leg",
-        "path": [
-          [
-            0.171,
-            0.09
-          ],
-          [
-            0.857,
-            0.09
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.145,
-        "ideal": 0.19,
-        "max": 0.245
-      }
+      "group": "waist",
+      "kind": "seam",
+      "a": { "panel": "waistband", "path": [[0.58, 0.78], [0.90, 0.78]] },
+      "b": { "panel": "right_leg", "path": [[0.18, 0.10], [0.86, 0.10]] },
+      "actions": 2,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
     }
   ],
-  "quality_weights": {
-    "cutting": 0.3,
-    "assembly": 0.2,
-    "stitching": 0.5
-  },
+  "quality_weights": { "cutting": 0.3, "assembly": 0.2, "stitching": 0.5 },
   "presentation": "immersive_tanning:leg_form"
 }

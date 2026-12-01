@@ -14,8 +14,9 @@ import java.util.Arrays;
 public final class Gesture {
     public enum Space { UNIT, PLANE }
 
-    private static final long FLUSH_MS = 100L;
+    private static final long FLUSH_MS = 60L;
     private static final int MAX_BATCH = 40;
+    private static final float MAX_PLANE_STEP = 0.025F;
 
     private final WorkAction action;
     private final Space space;
@@ -72,16 +73,24 @@ public final class Gesture {
 
     public void move(float x, float y) {
         if (!open) return;
-        float dx = x - lastX;
-        float dy = y - lastY;
+        float sx = lastX;
+        float sy = lastY;
+        float dx = x - sx;
+        float dy = y - sy;
         float d = (float) Math.sqrt(dx * dx + dy * dy);
         if (d >= step) {
             // A sharp turn keeps its corner: the previous point already stands where the direction changed.
-            float nx = dx / d;
-            float ny = dy / d;
-            dirX = nx;
-            dirY = ny;
-            add(x, y);
+            dirX = dx / d;
+            dirY = dy / d;
+            if (space == Space.PLANE && d > MAX_PLANE_STEP) {
+                int segs = Math.min(8, (int) Math.ceil(d / MAX_PLANE_STEP));
+                for (int i = 1; i <= segs; i++) {
+                    float t = i / (float) segs;
+                    add(sx + dx * t, sy + dy * t);
+                }
+            } else {
+                add(x, y);
+            }
         }
         if (count >= MAX_BATCH || (count > 0 && Util.getMillis() - lastFlushMs >= FLUSH_MS)) flush(false, false);
     }

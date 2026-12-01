@@ -34,23 +34,42 @@ import java.util.Map;
  */
 public final class WorkPattern {
     public static final int SCHEMA_VERSION = 1;
-    public static final int MAX_PANELS = 6;
+    public static final int MAX_PANELS = 8;
     public static final int MAX_POINTS = 32;
-    public static final int MAX_CUTS = 6;
-    public static final int MAX_JOINS = 6;
+    public static final int MAX_CUTS = 8;
+    public static final int MAX_JOINS = 8;
     public static final int MAX_ACTIONS_PER_JOIN = 12;
-    public static final int MAX_ACTIONS = 16;
+    public static final int MAX_ACTIONS = 20;
 
     public static final ResourceLocation GENERIC = ImmersiveTanning.id("generic_wrap");
     public static final ResourceLocation PATCH_ID = ImmersiveTanning.id("patch");
 
-    public record Panel(String id, float[] outline, float w, float h, float layoutX, float layoutY, float layoutRot) {}
+    public enum PanelKind { LEATHER, HARDWARE }
+
+    public enum JoinKind { SEAM, FOLD, HARDWARE }
+
+    public record Panel(String id, float[] outline, float w, float h, float layoutX, float layoutY, float layoutRot,
+                        PanelKind kind, String group, int[] dependsOn) {
+        public Panel(String id, float[] outline, float w, float h, float layoutX, float layoutY, float layoutRot) {
+            this(id, outline, w, h, layoutX, layoutY, layoutRot, PanelKind.LEATHER, "", new int[0]);
+        }
+
+        public boolean isHardware() {
+            return kind == PanelKind.HARDWARE;
+        }
+    }
 
     public record Cut(String id, int panel, float[] path, float tolerance) {}
 
     public record Placement(int panel, String anchor, float x, float y, float rot, float posTol, float rotTol) {}
 
-    public record Join(String id, int panelA, float[] pathA, int panelB, float[] pathB, int actions, float pullMin, float pullIdeal, float pullMax) {}
+    public record Join(String id, int panelA, float[] pathA, int panelB, float[] pathB, int actions,
+                       float pullMin, float pullIdeal, float pullMax, JoinKind kind, String group) {
+        public Join(String id, int panelA, float[] pathA, int panelB, float[] pathB, int actions,
+                    float pullMin, float pullIdeal, float pullMax) {
+            this(id, panelA, pathA, panelB, pathB, actions, pullMin, pullIdeal, pullMax, JoinKind.SEAM, "");
+        }
+    }
 
     private final ResourceLocation id;
     private final List<Panel> panels;
@@ -138,13 +157,25 @@ public final class WorkPattern {
         return placePath(p, c.path(), p.layoutX(), p.layoutY(), p.layoutRot());
     }
 
-    /** Where a freed panel waits for assembly: {x, y, rot}, along the far edge of the mat. */
+    /** Where a freed panel waits for assembly: {x, y, rot}, along the far edge of the mat (or side tray for hardware). */
     public float[] staging(int panel) {
-        int n = panels.size();
-        float x = 0.16F + 0.68F * (n == 1 ? 0.5F : panel / (float) (n - 1));
         Panel p = panels.get(panel);
+        if (p.isHardware()) {
+            int hwIdx = 0;
+            for (int i = 0; i < panel; i++) if (panels.get(i).isHardware()) hwIdx++;
+            return new float[]{0.88F, Mth.clamp(0.14F + hwIdx * 0.16F, 0.08F, 0.90F), p.layoutRot()};
+        }
+        int n = 0;
+        int li = 0;
+        for (int i = 0; i < panels.size(); i++) {
+            if (panels.get(i).isHardware()) continue;
+            if (i < panel) li++;
+            n++;
+        }
+        float x = n <= 1 ? 0.5F : 0.12F + 0.72F * li / (n - 1F);
         float y = 0.06F + Math.max(p.w(), p.h()) * 0.32F;
-        return new float[]{x, y, p.layoutRot()};
+        if (n >= 5 && li % 2 == 1) y = Math.min(0.24F, y + 0.055F);
+        return new float[]{x, Mth.clamp(y, 0.06F, 0.28F), p.layoutRot()};
     }
 
     /**
@@ -193,21 +224,41 @@ public final class WorkPattern {
         if (version != SCHEMA_VERSION) throw new JsonParseException("unsupported schema_version " + version + " (this version reads " + SCHEMA_VERSION + ")");
         JsonArray panelArray = GsonHelper.getAsJsonArray(json, "panels");
         if (panelArray.isEmpty() || panelArray.size() > MAX_PANELS) throw new JsonParseException("a pattern needs 1-" + MAX_PANELS + " panels");
-        List<Panel> panels = new ArrayList<>();
+        List<JsonObject> panelObjects = new ArrayList<>();
         Map<String, Integer> panelIndex = new HashMap<>();
         int i = 0;
         for (JsonElement e : panelArray) {
             JsonObject o = GsonHelper.convertToJsonObject(e, "panel");
             String pid = GsonHelper.getAsString(o, "id");
             if (panelIndex.put(pid, i) != null) throw new JsonParseException("duplicate panel id " + pid);
-            float[] outline = points(GsonHelper.getAsJsonArray(o, "outline"), 3, "outline of " + pid);
-            float[] size = pair(o, "size", 0.42F, 0.42F, 0.08F, 0.95F, "size of " + pid);
-            float defaultX = panelArray.size() == 1 ? 0.5F : 0.27F + 0.46F * i / (panelArray.size() - 1F);
-            float[] layout = pair(o, "layout", defaultX, 0.52F, 0F, 1F, "layout of " + pid);
-            float rot = angle(GsonHelper.getAsFloat(o, "layout_rotation_deg", 0F), "layout_rotation_deg of " + pid);
-            panels.add(new Panel(pid, outline, size[0], size[1], layout[0], layout[1], rot));
+            panelObjects.add(o);
             i++;
         }
+        List<Panel> panels = new ArrayList<>(panelObjects.size());
+        for (int idx = 0; idx < panelObjects.size(); idx++) {
+            JsonObject o = panelObjects.get(idx);
+            String pid = GsonHelper.getAsString(o, "id");
+            float[] outline = points(GsonHelper.getAsJsonArray(o, "outline"), 3, "outline of " + pid);
+            float[] size = pair(o, "size", 0.42F, 0.42F, 0.08F, 0.95F, "size of " + pid);
+            float defaultX = panelArray.size() == 1 ? 0.5F : 0.27F + 0.46F * idx / (panelArray.size() - 1F);
+            float[] layout = pair(o, "layout", defaultX, 0.52F, 0F, 1F, "layout of " + pid);
+            float rot = angle(GsonHelper.getAsFloat(o, "layout_rotation_deg", 0F), "layout_rotation_deg of " + pid);
+            PanelKind kind = panelKind(GsonHelper.getAsString(o, "kind", "leather"), "kind of " + pid);
+            String group = GsonHelper.getAsString(o, "group", "");
+            int[] deps = new int[0];
+            if (o.has("depends_on")) {
+                JsonArray depArray = GsonHelper.getAsJsonArray(o, "depends_on");
+                deps = new int[depArray.size()];
+                for (int d = 0; d < depArray.size(); d++) {
+                    String depId = GsonHelper.convertToString(depArray.get(d), "depends_on of " + pid);
+                    int depIdx = panelRef(panelIndex, depId, "depends_on of " + pid);
+                    if (depIdx == idx) throw new JsonParseException("panel " + pid + " cannot depend on itself");
+                    deps[d] = depIdx;
+                }
+            }
+            panels.add(new Panel(pid, outline, size[0], size[1], layout[0], layout[1], rot, kind, group, deps));
+        }
+        checkNoCycles(panels);
 
         List<Cut> cuts = new ArrayList<>();
         if (json.has("cuts")) {
@@ -217,6 +268,7 @@ public final class WorkPattern {
                 JsonObject o = GsonHelper.convertToJsonObject(e, "cut");
                 String cid = GsonHelper.getAsString(o, "id");
                 int panel = panelRef(panelIndex, GsonHelper.getAsString(o, "panel"), "cut " + cid);
+                if (panels.get(panel).isHardware()) throw new JsonParseException("cut " + cid + " cannot cut hardware panel");
                 float[] path = points(GsonHelper.getAsJsonArray(o, "path"), 2, "path of cut " + cid);
                 if (StitchPattern.length(path) < 0.05F) throw new JsonParseException("cut " + cid + " is too short (degenerate)");
                 float tolerance = range(GsonHelper.getAsFloat(o, "tolerance", 0.06F), 0.01F, 0.25F, "tolerance of cut " + cid);
@@ -267,7 +319,9 @@ public final class WorkPattern {
                 max = finite(GsonHelper.getAsFloat(pull, "max", max), "pull.max");
             }
             if (!(min > 0.02F && min < ideal && ideal < max && max <= 0.8F)) throw new JsonParseException("join " + jid + ": pull needs 0.02 < min < ideal < max <= 0.8");
-            joins.add(new Join(jid, pa, pathA, pb, pathB, n, min, ideal, max));
+            JoinKind jkind = joinKind(GsonHelper.getAsString(o, "kind", "seam"), "kind of join " + jid);
+            String jgroup = GsonHelper.getAsString(o, "group", "");
+            joins.add(new Join(jid, pa, pathA, pb, pathB, n, min, ideal, max, jkind, jgroup));
         }
         if (actions > MAX_ACTIONS) throw new JsonParseException("at most " + MAX_ACTIONS + " stitch actions in all joins");
 
@@ -284,6 +338,42 @@ public final class WorkPattern {
         ResourceLocation presentation = json.has("presentation")
                 ? new ResourceLocation(GsonHelper.getAsString(json, "presentation")) : GENERIC;
         return new WorkPattern(id, panels, cuts, assembly, joins, wc, wa, ws, presentation, false);
+    }
+
+    private static PanelKind panelKind(String raw, String where) {
+        return switch (raw.toLowerCase(java.util.Locale.ROOT)) {
+            case "leather" -> PanelKind.LEATHER;
+            case "hardware" -> PanelKind.HARDWARE;
+            default -> throw new JsonParseException("unknown " + where + ": " + raw);
+        };
+    }
+
+    private static JoinKind joinKind(String raw, String where) {
+        return switch (raw.toLowerCase(java.util.Locale.ROOT)) {
+            case "seam" -> JoinKind.SEAM;
+            case "fold" -> JoinKind.FOLD;
+            case "hardware" -> JoinKind.HARDWARE;
+            default -> throw new JsonParseException("unknown " + where + ": " + raw);
+        };
+    }
+
+    private static void checkNoCycles(List<Panel> panels) {
+        int[] state = new int[panels.size()]; // 0=unvisited, 1=visiting, 2=done
+        for (int i = 0; i < panels.size(); i++) {
+            if (state[i] == 0 && hasCycle(panels, i, state)) {
+                throw new JsonParseException("panel depends_on contains a cycle");
+            }
+        }
+    }
+
+    private static boolean hasCycle(List<Panel> panels, int i, int[] state) {
+        state[i] = 1;
+        for (int dep : panels.get(i).dependsOn()) {
+            if (state[dep] == 1) return true;
+            if (state[dep] == 0 && hasCycle(panels, dep, state)) return true;
+        }
+        state[i] = 2;
+        return false;
     }
 
     private static int panelRef(Map<String, Integer> index, String id, String where) {
@@ -370,20 +460,16 @@ public final class WorkPattern {
             bounds.add(new float[]{minX, minY, w, h});
         }
 
-        // The longest edges of the first panel are the representative cuts.
-        Panel first = panels.get(0);
-        float[] o = first.outline();
-        int edges = o.length / 2;
-        List<Integer> order = new ArrayList<>();
-        for (int i = 0; i < edges; i++) order.add(i);
-        order.sort((a, b) -> Float.compare(edgeLength(o, b, edges, first), edgeLength(o, a, edges, first)));
+        // Every leather panel gets a closed perimeter cut around its outline (up to MAX_CUTS).
         List<Cut> cuts = new ArrayList<>();
-        for (int k = 0; k < Math.min(3, edges); k++) {
-            int e = order.get(k);
-            int f = (e + 1) % edges;
-            float[] path = {o[e * 2], o[e * 2 + 1], o[f * 2], o[f * 2 + 1]};
-            if (StitchPattern.length(path) < 0.05F) continue;
-            cuts.add(new Cut("edge_" + k, 0, path, 0.07F));
+        for (int p = 0; p < Math.min(panels.size(), MAX_CUTS); p++) {
+            float[] o = panels.get(p).outline();
+            if (o.length < 6) continue;
+            float[] closed = java.util.Arrays.copyOf(o, o.length + 2);
+            closed[o.length] = o[0];
+            closed[o.length + 1] = o[1];
+            if (StitchPattern.length(closed) < 0.05F) continue;
+            cuts.add(new Cut("panel_" + p, p, closed, 0.06F));
         }
 
         List<Placement> assembly = new ArrayList<>();
@@ -415,13 +501,6 @@ public final class WorkPattern {
         return new WorkPattern(legacy.id(), panels, cuts, assembly, joins, 0.25F, 0.15F, 0.6F, GENERIC, true);
     }
 
-    private static float edgeLength(float[] o, int e, int edges, Panel p) {
-        int f = (e + 1) % edges;
-        float dx = (o[f * 2] - o[e * 2]) * p.w();
-        float dy = (o[f * 2 + 1] - o[e * 2 + 1]) * p.h();
-        return Mth.sqrt(dx * dx + dy * dy);
-    }
-
     private static int containing(List<float[]> bounds, float[] seam) {
         float[] mid = StitchPattern.pointAt(seam, 0.5F);
         for (int i = 0; i < bounds.size(); i++) {
@@ -451,13 +530,14 @@ public final class WorkPattern {
 
     // ------------------------------------------------------------------ built-ins
 
-    /** The generic wrap: a front and a back panel trimmed along their tops, seated side by side and closed at the side. */
+    /** The generic wrap: a front and a back panel cut around their outlines, seated side by side and closed at the side. */
     public static WorkPattern genericWrap() {
         float[] square = {0.1F, 0.1F, 0.9F, 0.1F, 0.9F, 0.9F, 0.1F, 0.9F};
+        float[] loop = {0.1F, 0.1F, 0.9F, 0.1F, 0.9F, 0.9F, 0.1F, 0.9F, 0.1F, 0.1F};
         List<Panel> panels = List.of(new Panel("front", square, 0.36F, 0.42F, 0.3F, 0.55F, 0F),
                 new Panel("back", square, 0.36F, 0.42F, 0.7F, 0.55F, 0F));
-        List<Cut> cuts = List.of(new Cut("front_trim", 0, new float[]{0.1F, 0.1F, 0.9F, 0.1F}, 0.06F),
-                new Cut("back_trim", 1, new float[]{0.1F, 0.1F, 0.9F, 0.1F}, 0.06F));
+        List<Cut> cuts = List.of(new Cut("front_cut", 0, loop, 0.05F),
+                new Cut("back_cut", 1, loop, 0.05F));
         List<Placement> assembly = List.of(new Placement(0, "jig_front", 0.36F, 0.56F, 0F, 0.08F, 15F),
                 new Placement(1, "jig_back", 0.64F, 0.56F, 0F, 0.08F, 15F));
         List<Join> joins = List.of(new Join("side", 0, new float[]{0.85F, 0.2F, 0.85F, 0.8F}, 1, new float[]{0.15F, 0.2F, 0.15F, 0.8F},
@@ -492,6 +572,9 @@ public final class WorkPattern {
             t.putString("Id", p.id());
             putFloats(t, "Outline", p.outline());
             putFloats(t, "Frame", new float[]{p.w(), p.h(), p.layoutX(), p.layoutY(), p.layoutRot()});
+            if (p.kind() != PanelKind.LEATHER) t.putString("Kind", p.kind().name());
+            if (!p.group().isEmpty()) t.putString("Group", p.group());
+            if (p.dependsOn().length > 0) t.putIntArray("Depends", p.dependsOn());
             panelList.add(t);
         }
         tag.put("Panels", panelList);
@@ -524,6 +607,8 @@ public final class WorkPattern {
             putFloats(t, "PathB", j.pathB());
             t.putInt("Actions", j.actions());
             putFloats(t, "Pull", new float[]{j.pullMin(), j.pullIdeal(), j.pullMax()});
+            if (j.kind() != JoinKind.SEAM) t.putString("Kind", j.kind().name());
+            if (!j.group().isEmpty()) t.putString("Group", j.group());
             joinList.add(t);
         }
         tag.put("Joins", joinList);
@@ -539,9 +624,18 @@ public final class WorkPattern {
             for (Tag t : tag.getList("Panels", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) t;
                 float[] frame = getFloats(c, "Frame", 5);
-                panels.add(new Panel(c.getString("Id"), checked(getFloats(c, "Outline", -1), 6), frame[0], frame[1], frame[2], frame[3], frame[4]));
+                PanelKind kind = c.contains("Kind") ? PanelKind.valueOf(c.getString("Kind")) : PanelKind.LEATHER;
+                String group = c.getString("Group");
+                int[] deps = c.contains("Depends") ? c.getIntArray("Depends") : new int[0];
+                panels.add(new Panel(c.getString("Id"), checked(getFloats(c, "Outline", -1), 6), frame[0], frame[1], frame[2], frame[3], frame[4],
+                        kind, group, deps));
             }
             if (panels.isEmpty() || panels.size() > MAX_PANELS) return null;
+            for (int p = 0; p < panels.size(); p++) {
+                for (int dep : panels.get(p).dependsOn()) {
+                    if (dep < 0 || dep >= panels.size() || dep == p) return null;
+                }
+            }
             List<Cut> cuts = new ArrayList<>();
             for (Tag t : tag.getList("Cuts", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) t;
@@ -559,8 +653,10 @@ public final class WorkPattern {
                 float[] pull = getFloats(c, "Pull", 3);
                 int actions = c.getInt("Actions");
                 if (actions < 1 || actions > MAX_ACTIONS_PER_JOIN) return null;
+                JoinKind jkind = c.contains("Kind") ? JoinKind.valueOf(c.getString("Kind")) : JoinKind.SEAM;
+                String jgroup = c.getString("Group");
                 joins.add(new Join(c.getString("Id"), index(c.getInt("A"), panels.size()), checked(getFloats(c, "PathA", -1), 4),
-                        index(c.getInt("B"), panels.size()), checked(getFloats(c, "PathB", -1), 4), actions, pull[0], pull[1], pull[2]));
+                        index(c.getInt("B"), panels.size()), checked(getFloats(c, "PathB", -1), 4), actions, pull[0], pull[1], pull[2], jkind, jgroup));
             }
             if (joins.isEmpty() || cuts.size() > MAX_CUTS || joins.size() > MAX_JOINS) return null;
             WorkPattern pattern = new WorkPattern(new ResourceLocation(tag.getString("Id")), panels, cuts, assembly, joins,

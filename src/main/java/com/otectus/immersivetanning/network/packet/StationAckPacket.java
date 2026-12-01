@@ -22,6 +22,7 @@ public record StationAckPacket(BlockPos pos, int sequence, boolean accepted, int
     public static final int WRONG_STAGE = 5;
     public static final int OUT_OF_PLACE = 6;
     public static final int NO_MATERIAL = 7;
+    public static final int OUT_OF_ORDER = 8;
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeBlockPos(pos);

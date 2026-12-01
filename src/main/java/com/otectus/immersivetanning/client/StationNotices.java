@@ -71,14 +71,19 @@ public final class StationNotices {
         NOTICES.removeIf(n -> now - n.shownMs() > lifetime);
         if (NOTICES.isEmpty() || mc.options.hideGui) return;
         Font font = mc.font;
-        int wrap = Math.max(80, Math.min(width - 16, 340));
+        boolean focused = com.otectus.immersivetanning.client.station.StationFocus.active();
+        // While focused, notices keep clear of a panel the station holds down the left side (the pattern book).
+        com.otectus.immersivetanning.client.station.StationFocus.Session session = com.otectus.immersivetanning.client.station.StationFocus.session();
+        int areaLeft = focused && session != null && session.behavior() != null
+                ? Math.max(0, Math.min(width - 96, session.behavior().hudLeftEdge())) : 0;
+        int areaWidth = width - areaLeft;
+        int wrap = Math.max(80, Math.min(areaWidth - 16, 340));
         // Above the action bar and whatever the HUD stacked above the hotbar (health, armour, air, mounts).
         int bottom = height - Math.max(84, Math.max(gui.leftHeight, gui.rightHeight) + 24);
         List<Notice> newestFirst = new ArrayList<>(NOTICES);
         java.util.Collections.reverse(newestFirst);
         // Older notices stop short of the crosshair; the newest is always drawn. While working at a station the bottom
         // of the view holds its own guidance, so notices hang from the top centre instead, newest first.
-        boolean focused = com.otectus.immersivetanning.client.station.StationFocus.active();
         int ceiling = height / 2 + 12;
         int y = bottom;
         int down = 26; // below the station's own buttons at the top right
@@ -93,14 +98,14 @@ public final class StationNotices {
             int alpha = Math.max(8, Math.round(255 * fade));
             if (focused) y = down + lines.size() * 10;
             int top = y - lines.size() * 10;
-            int left = (width - lineWidth) / 2;
-            int background = mc.options.getBackgroundColor(0.5F);
-            int backgroundAlpha = Math.round(((background >>> 24) & 0xFF) * fade);
-            g.fill(left - 4, top - 2, left + lineWidth + 4, y, (backgroundAlpha << 24) | (background & 0xFFFFFF));
+            int left = areaLeft + (areaWidth - lineWidth) / 2;
+            // The HUD plate, as opaque as the player's text background setting allows, fading with the notice.
+            float opacity = ((mc.options.getBackgroundColor(0.5F) >>> 24) & 0xFF) / 128F;
+            if (opacity > 0F) com.otectus.immersivetanning.client.station.Hud.plate(g, left - 4, top - 2, lineWidth + 8, y - top + 2, Math.min(1F, opacity) * fade);
             int color = notice.failure() ? failureColor() : 0xFFFFFF;
             for (int i = 0; i < lines.size(); i++) {
                 FormattedCharSequence line = lines.get(i);
-                g.drawString(font, line, (width - font.width(line)) / 2, top + i * 10, (alpha << 24) | color, true);
+                g.drawString(font, line, areaLeft + (areaWidth - font.width(line)) / 2, top + i * 10, (alpha << 24) | color, true);
             }
             y = top - 4;
             down = top + lines.size() * 10 + 6;

@@ -47,6 +47,13 @@ final class PatternBook {
     private int h;
     private int listTop;
     private int listRows;
+    private static final int FIELD_H = 14;
+    private int fieldX;
+    private int fieldY;
+    private int fieldW;
+    /** Full text of whatever the pointer is over that had to be cut short, shown as a tooltip at the end of the frame. */
+    @Nullable
+    private Component tooltip;
     /** Labels for results that share a name with another (see {@link VariantLabels}), recomputed with each offer. */
     private java.util.Map<net.minecraft.world.item.Item, Component> variants = java.util.Map.of();
 
@@ -91,6 +98,11 @@ final class PatternBook {
         return null;
     }
 
+    /** The book's right edge as last drawn. */
+    int right() {
+        return x + w;
+    }
+
     boolean covers(double mx, double my) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -98,37 +110,41 @@ final class PatternBook {
     void render(GuiGraphics g, Font font, int width, int height, int mx, int my) {
         buttons.clear();
         rows.clear();
-        w = Math.min(250, Math.max(170, width * 2 / 5));
-        h = Math.max(150, height - 74);
+        tooltip = null;
+        w = Math.min(Math.min(250, Math.max(170, width * 2 / 5)), Math.max(120, width - 12));
+        h = Math.min(height - 12, Math.max(150, height - 74));
         x = 6;
         y = 6;
         VanillaGui.panel(g, x, y, w, h);
-        g.drawString(font, Component.translatable("book.immersive_tanning.title"), x + 7, y + 6, VanillaGui.LABEL, false);
+        Hud.label(g, font, Component.translatable("book.immersive_tanning.title"), x + 7, y + 6, w - 14, VanillaGui.LABEL, false);
+        // The search field: the field texture, with the edit box's own text drawn borderless inside it.
+        fieldX = x + 7;
+        fieldY = y + 18;
+        fieldW = w - 14;
         if (search == null) {
-            search = new EditBox(font, x + 7, y + 18, w - 14, 14, Component.translatable("book.immersive_tanning.search"));
+            search = new EditBox(font, fieldX + 4, fieldY + 3, fieldW - 8, 10, Component.translatable("book.immersive_tanning.search"));
             search.setHint(Component.translatable("book.immersive_tanning.search"));
             search.setMaxLength(40);
+            search.setBordered(false);
         }
-        search.setX(x + 7);
-        search.setY(y + 18);
-        search.setWidth(w - 14);
+        search.setX(fieldX + 4);
+        search.setY(fieldY + 3);
+        search.setWidth(fieldW - 8);
+        Hud.field(g, fieldX, fieldY, fieldW, FIELD_H, search.isFocused());
         search.render(g, mx, my, 0F);
-        int tx = x + 7;
-        for (int i = 0; i < TABS.length; i++) {
-            Component label = Component.translatable("book.immersive_tanning.tab." + TABS[i]);
-            Hud.Button b = Hud.button(g, font, "tab" + i, label, tx, y + 36, true, i == tab);
-            buttons.add(b);
-            tx += b.w() + 2;
-        }
+        tabs(g, font, mx, my);
         if (offers == null) {
-            VanillaGui.centered(g, font, Component.translatable("book.immersive_tanning.loading"), x + w / 2, y + 70, VanillaGui.LABEL_DIM);
+            Hud.label(g, font, Component.translatable("book.immersive_tanning.loading"), x + 7, y + 70, w - 14, VanillaGui.LABEL_DIM, false);
             return;
         }
         List<BenchOffersPacket.Entry> list = visible();
-        int detailsH = 92;
         listTop = y + 54;
-        int listH = h - (listTop - y) - detailsH - 6;
-        listRows = Math.max(1, listH / 18);
+        BenchOffersPacket.Entry chosen = entry(selected);
+        int bottom = y + h - 6;
+        // The details take what their content needs; the list keeps at least one row.
+        int detailsH = Math.max(40, Math.min(details(g, font, mx, my, x + 6, 0, w - 12, 0, chosen, false),
+                bottom - listTop - 18 - 8));
+        listRows = Math.max(1, (bottom - detailsH - 6 - listTop - 2) / 18);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, list.size() - listRows)));
         VanillaGui.inset(g, x + 6, listTop - 1, w - 12, listRows * 18 + 2);
         for (int i = 0; i < listRows && i + scroll < list.size(); i++) {
@@ -139,69 +155,185 @@ final class PatternBook {
             VanillaGui.row(g, x + 7, ry, w - 14, 18, e.craftable(), sel || hover);
             g.renderItem(e.result(), x + 9, ry + 1);
             Component name = named(e.result());
-            g.drawString(font, VanillaGui.clipped(font, name, w - 64), x + 28, ry + 5, e.craftable() ? VanillaGui.ROW_TEXT : VanillaGui.ROW_TEXT_DISABLED, false);
+            Hud.label(g, font, name, x + 28, ry + 5, w - 64, e.craftable() ? VanillaGui.ROW_TEXT : VanillaGui.ROW_TEXT_DISABLED, false);
+            if (hover && font.width(name) > w - 64) tooltip = name;
             boolean fav = ClientConfig.favorites().contains(e.recipe().toString());
-            g.drawString(font, fav ? "★" : "", x + w - 20, ry + 5, 0xFFFFD66B, false);
+            if (fav) g.drawString(font, "★", x + w - 20, ry + 5, 0xFFFFD66B, false);
             rows.add(new Object[]{e.recipe(), ry});
         }
-        if (list.isEmpty()) VanillaGui.centered(g, font, Component.translatable("book.immersive_tanning.empty"), x + w / 2, listTop + 8, VanillaGui.LABEL_DIM);
-        details(g, font, mx, my, x + 6, listTop + listRows * 18 + 6, w - 12, detailsH);
+        if (list.isEmpty()) Hud.label(g, font, Component.translatable("book.immersive_tanning.empty"), x + 10, listTop + 5, w - 20, VanillaGui.LABEL_DIM, false);
+        int detailsTop = listTop + listRows * 18 + 6;
+        details(g, font, mx, my, x + 6, detailsTop, w - 12, bottom - detailsTop, chosen, true);
+        if (tooltip != null) g.renderTooltip(font, font.split(tooltip, Math.max(120, width / 3)), mx, my);
     }
 
-    private void details(GuiGraphics g, Font font, int mx, int my, int dx, int dy, int dw, int dh) {
-        BenchOffersPacket.Entry e = entry(selected);
-        VanillaGui.display(g, dx, dy, dw, dh);
+    /** The category tabs: their labels' widths with padding shrunk to fit the row, and only then cut. */
+    private void tabs(GuiGraphics g, Font font, int mx, int my) {
+        int room = w - 14;
+        int n = TABS.length;
+        Component[] labels = new Component[n];
+        int text = 0;
+        for (int i = 0; i < n; i++) {
+            labels[i] = Component.translatable("book.immersive_tanning.tab." + TABS[i]);
+            text += font.width(labels[i]);
+        }
+        int pad = Math.max(4, Math.min(10, (room - 2 * (n - 1) - text) / n));
+        int share = text + pad * n + 2 * (n - 1) <= room ? -1 : (room - 2 * (n - 1)) / n;
+        int tx = x + 7;
+        int ty = y + 36;
+        for (int i = 0; i < n; i++) {
+            int tw = share < 0 ? font.width(labels[i]) + pad : share;
+            buttons.add(Hud.button(g, font, "tab" + i, labels[i], tx, ty, tw, true, Hud.over(mx, my, tx, ty, tw), i == tab));
+            if (share >= 0 && Hud.over(mx, my, tx, ty, tw)) tooltip = labels[i];
+            tx += tw + 2;
+        }
+    }
+
+    /**
+     * The chosen pattern's details in a dark display: what it makes and costs, its components, the leather groups it can
+     * be cut from and the buttons. Laid out top-down from what the text needs at this width; with {@code draw} false it
+     * only measures and returns the height it needs. Drawing is clipped to the display, so nothing ever leaves it.
+     */
+    private int details(GuiGraphics g, Font font, int mx, int my, int dx, int dy, int dw, int dh,
+                        @Nullable BenchOffersPacket.Entry e, boolean draw) {
+        int inner = dw - 8;
+        if (draw) VanillaGui.display(g, dx, dy, dw, dh);
         if (e == null) {
-            VanillaGui.wrapped(g, font, Component.translatable("book.immersive_tanning.choose"), dx + 4, dy + 4, dw - 8, VanillaGui.DISPLAY_TEXT_DIM, 3);
-            return;
+            Component choose = Component.translatable("book.immersive_tanning.choose");
+            if (draw) text(g, font, mx, my, choose, dx + 4, dy + 5, inner, VanillaGui.DISPLAY_TEXT_DIM, 4, dy + dh - 3);
+            return 10 + 10 * Math.min(4, font.split(choose, inner).size());
         }
-        g.renderItem(e.result(), dx + 3, dy + 3);
-        g.drawString(font, VanillaGui.clipped(font, named(e.result()), dw - 26), dx + 22, dy + 3, VanillaGui.DISPLAY_HEADING, false);
-        g.drawString(font, Component.translatable("book.immersive_tanning.cost", e.leather(), e.cuts(), e.panels(), e.stitches()),
-                dx + 22, dy + 13, VanillaGui.DISPLAY_TEXT_DIM, false);
-        int ax = dx + 3;
-        for (ItemStack aux : e.auxiliary()) {
-            g.renderItem(aux, ax, dy + 24);
-            g.renderItemDecorations(font, aux, ax, dy + 24);
-            ax += 18;
+        int actionsH = actions(g, font, mx, my, dx, dy, dw, dh, e, draw);
+        // Text stops above the buttons: what does not fit ends in "..." and shows whole as a tooltip.
+        int limit = draw ? dy + dh - 3 - actionsH : Integer.MAX_VALUE;
+        int cy = dy + 4;
+        if (draw) {
+            g.renderItem(e.result(), dx + 3, cy - 1);
+            Component name = named(e.result());
+            Hud.label(g, font, name, dx + 22, cy, dw - 26, VanillaGui.DISPLAY_HEADING, false);
+            if (font.width(name) > dw - 26 && mx >= dx + 22 && mx < dx + dw && my >= cy && my < cy + 9) tooltip = name;
         }
-        if (e.auxMissing()) g.drawString(font, Component.translatable("book.immersive_tanning.missing_aux"), ax + 2, dy + 28, 0xFFFF8080, false);
-        int line = dy + 44;
+        Component cost = Component.translatable("book.immersive_tanning.cost", e.leather(), e.cuts(), e.panels(), e.stitches());
+        int costLines = draw ? text(g, font, mx, my, cost, dx + 22, cy + 10, dw - 26, VanillaGui.DISPLAY_TEXT_DIM, 2, limit)
+                : Math.min(2, font.split(cost, dw - 26).size());
+        cy += Math.max(18, 10 + costLines * 10) + 2;
+        if ((!e.auxiliary().isEmpty() || e.auxMissing()) && cy + 16 <= limit) {
+            int ax = dx + 3;
+            int fit = Math.max(1, (dw - 6) / 18);
+            for (int i = 0; i < e.auxiliary().size() && i < fit; i++) {
+                ItemStack aux = e.auxiliary().get(i);
+                if (draw) {
+                    g.renderItem(aux, ax, cy);
+                    g.renderItemDecorations(font, aux, ax, cy);
+                }
+                ax += 18;
+            }
+            if (e.auxMissing()) {
+                Component missing = Component.translatable("book.immersive_tanning.missing_aux");
+                int room = dx + dw - 4 - (ax + 2);
+                if (e.auxiliary().isEmpty() || room >= Math.min(font.width(missing), 60)) {
+                    if (draw) text(g, font, mx, my, missing, ax + 2, cy + 4, room, 0xFFFF8080, 1, limit);
+                    cy += 18;
+                } else {
+                    if (draw) text(g, font, mx, my, missing, dx + 4, cy + 18, inner, 0xFFFF8080, 1, limit);
+                    cy += 28;
+                }
+            } else {
+                cy += 18;
+            }
+        }
         if (e.denial() != null) {
-            VanillaGui.wrapped(g, font, e.denial(), dx + 4, line, dw - 8, 0xFFFF8080, 2);
+            int n = draw ? text(g, font, mx, my, e.denial(), dx + 4, cy, inner, 0xFFFF8080, 3, limit) : Math.min(3, font.split(e.denial(), inner).size());
+            cy += n * 10 + 2;
         } else if (e.groups().isEmpty()) {
-            g.drawString(font, Component.translatable("book.immersive_tanning.no_group", e.leather()), dx + 4, line, 0xFFFF8080, false);
+            Component none = Component.translatable("book.immersive_tanning.no_group", e.leather());
+            int n = draw ? text(g, font, mx, my, none, dx + 4, cy, inner, 0xFFFF8080, 2, limit) : Math.min(2, font.split(none, inner).size());
+            cy += n * 10 + 2;
         } else {
-            group = Math.min(group, e.groups().size() - 1);
+            group = Math.max(0, Math.min(group, e.groups().size() - 1));
+            // The leather groups as buttons, wrapping onto a second row (each cut to the row) when they must.
             int gx = dx + 4;
-            for (int i = 0; i < e.groups().size() && gx < dx + dw - 30; i++) {
+            int rowsUsed = 1;
+            for (int i = 0; i < e.groups().size(); i++) {
                 BenchOffersPacket.Group gr = e.groups().get(i);
                 MutableComponent label = gr.finish().displayName().copy();
                 if (gr.trait() != null) label = label.append(" ").append(gr.trait().displayName());
-                Hud.Button b = Hud.button(g, font, "group" + i, label, gx, line, true, i == group);
-                buttons.add(b);
-                gx += b.w() + 2;
+                int bw = Math.min(inner, Hud.buttonWidth(font, label));
+                if (gx + bw > dx + dw - 4 && gx > dx + 4) {
+                    if (rowsUsed == 2 || cy + 2 * Hud.BUTTON_HEIGHT + 2 > limit) break;
+                    rowsUsed++;
+                    gx = dx + 4;
+                    cy += Hud.BUTTON_HEIGHT + 2;
+                }
+                if (draw && cy + Hud.BUTTON_HEIGHT <= limit) {
+                    buttons.add(Hud.button(g, font, "group" + i, label, gx, cy, bw, true, Hud.over(mx, my, gx, cy, bw), i == group));
+                    if (bw < Hud.buttonWidth(font, label) && Hud.over(mx, my, gx, cy, bw)) tooltip = label;
+                }
+                gx += bw + 2;
             }
+            cy += Hud.BUTTON_HEIGHT + 3;
             BenchOffersPacket.Group gr = e.groups().get(group);
-            g.drawString(font, Component.translatable("book.immersive_tanning.best_first", gr.units(), Scores.label(gr.integrity())),
-                    dx + 4, line + 17, VanillaGui.DISPLAY_TEXT_DIM, false);
+            Component best = Component.translatable("book.immersive_tanning.best_first", gr.units(), Scores.label(gr.integrity()));
+            int n = draw ? text(g, font, mx, my, best, dx + 4, cy, inner, VanillaGui.DISPLAY_TEXT_DIM, 3, limit) : Math.min(3, font.split(best, inner).size());
+            cy += n * 10;
         }
-        int by = dy + dh - 17;
-        Hud.Button prepare = Hud.button(g, font, "prepare", Component.translatable("book.immersive_tanning.prepare"), dx + 4, by, e.craftable(), false);
-        buttons.add(prepare);
+        return cy - dy + 4 + actionsH;
+    }
+
+    /**
+     * Wrapped text of at most {@code maxLines} lines that also stops at {@code limit}; a cut last line ends in "..." and
+     * the whole text becomes the tooltip while the pointer is on it. Returns the lines drawn.
+     */
+    private int text(GuiGraphics g, Font font, int mx, int my, Component text, int tx, int ty, int width, int color, int maxLines, int limit) {
+        if (width <= 0) return 0;
+        int lines = Math.min(maxLines, Math.max(0, (limit - ty + 1) / 10));
+        if (lines <= 0) return 0;
+        int drawn = VanillaGui.wrapped(g, font, text, tx, ty, width, color, lines);
+        if (VanillaGui.isWrapClipped(font, text, width, lines) && mx >= tx && mx < tx + width && my >= ty && my < ty + drawn * 10) {
+            tooltip = text;
+        }
+        return drawn;
+    }
+
+    /** Prepare and favourite at the left, the recipe viewer and repeat at the right; two rows when one is too narrow. */
+    private int actions(GuiGraphics g, Font font, int mx, int my, int dx, int dy, int dw, int dh, BenchOffersPacket.Entry e, boolean draw) {
+        int inner = dw - 8;
+        Component prepareLabel = Component.translatable("book.immersive_tanning.prepare");
         boolean fav = ClientConfig.favorites().contains(e.recipe().toString());
-        buttons.add(Hud.button(g, font, "favorite", Component.literal(fav ? "★" : "☆"), prepare.x() + prepare.w() + 3, by, true, false));
-        int right = dx + dw - 4;
-        if (offers.lastRecipe() != null) {
-            Component label = Component.translatable("book.immersive_tanning.repeat");
-            right -= font.width(label) + 10;
-            buttons.add(Hud.button(g, font, "repeat", label, right, by, true, false));
-        }
+        Component favLabel = Component.literal(fav ? "★" : "☆");
+        List<String> rightIds = new ArrayList<>();
+        List<Component> rightLabels = new ArrayList<>();
         if (com.otectus.immersivetanning.client.compat.RecipeViewer.available()) {
-            Component label = Component.translatable("book.immersive_tanning.viewer");
-            right -= font.width(label) + 13;
-            buttons.add(Hud.button(g, font, "viewer", label, right, by, true, false));
+            rightIds.add("viewer");
+            rightLabels.add(Component.translatable("book.immersive_tanning.viewer"));
         }
+        if (offers.lastRecipe() != null) {
+            rightIds.add("repeat");
+            rightLabels.add(Component.translatable("book.immersive_tanning.repeat"));
+        }
+        int favW = Hud.buttonWidth(font, favLabel);
+        int prepW = Math.min(inner - favW - 3, Hud.buttonWidth(font, prepareLabel));
+        int left = prepW + 3 + favW;
+        int right = -3;
+        for (Component c : rightLabels) right += Hud.buttonWidth(font, c) + 3;
+        boolean oneRow = rightIds.isEmpty() || left + 6 + right <= inner;
+        int needed = oneRow ? Hud.BUTTON_HEIGHT + 3 : 2 * Hud.BUTTON_HEIGHT + 5;
+        if (!draw) return needed;
+        int by = dy + dh - 3 - Hud.BUTTON_HEIGHT;
+        int leftY = oneRow ? by : by - Hud.BUTTON_HEIGHT - 2;
+        int px = dx + 4;
+        buttons.add(Hud.button(g, font, "prepare", prepareLabel, px, leftY, prepW, e.craftable(), e.craftable() && Hud.over(mx, my, px, leftY, prepW), false));
+        int fx = px + prepW + 3;
+        buttons.add(Hud.button(g, font, "favorite", favLabel, fx, leftY, favW, true, Hud.over(mx, my, fx, leftY, favW), false));
+        int rx = dx + dw - 4;
+        int share = right <= inner ? -1 : (inner - 3 * (rightIds.size() - 1)) / Math.max(1, rightIds.size());
+        for (int i = rightIds.size() - 1; i >= 0; i--) {
+            int bw = share < 0 ? Hud.buttonWidth(font, rightLabels.get(i)) : share;
+            rx -= bw;
+            buttons.add(Hud.button(g, font, rightIds.get(i), rightLabels.get(i), rx, by, bw, true, Hud.over(mx, my, rx, by, bw), false));
+            rx -= 3;
+        }
+        return needed;
     }
 
     /** The result's name, with its variant label when another result shares the name. */
@@ -220,8 +352,9 @@ final class PatternBook {
     /** Returns whether the click was in the book. */
     boolean click(double mx, double my) {
         if (!covers(mx, my)) return false;
-        if (search != null && search.mouseClicked(mx, my, 0)) {
+        if (search != null && mx >= fieldX && mx < fieldX + fieldW && my >= fieldY && my < fieldY + FIELD_H) {
             search.setFocused(true);
+            search.mouseClicked(Math.max(search.getX(), Math.min(mx, search.getX() + search.getWidth() - 1)), search.getY() + 1, 0);
             return true;
         }
         if (search != null) search.setFocused(false);
@@ -274,7 +407,7 @@ final class PatternBook {
 
     private void prepare() {
         BenchOffersPacket.Entry e = entry(selected);
-        if (e == null || !e.craftable()) return;
+        if (e == null || !e.craftable() || e.groups().isEmpty()) return;
         BenchOffersPacket.Group gr = e.groups().get(Math.min(group, e.groups().size() - 1));
         StationFocus.send(WorkAction.BENCH_PREPARE, 0, new int[]{gr.finish().ordinal()}, new short[0], new short[0], e.recipe(),
                 gr.trait() == null ? null : gr.trait().id());

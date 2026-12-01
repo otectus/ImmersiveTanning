@@ -68,7 +68,7 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
         if (job != null) {
             int color = 0xFF000000 | job.finish().leatherColor();
             switch (job.workStage()) {
-                case RESERVED, CUTTING -> cutting(job, pose, props, light, color);
+                case RESERVED, CUTTING -> cutting(job, local, pose, props, light, color);
                 case ASSEMBLY -> assembly(job, local, bench.getBlockPos(), pose, props, light, color);
                 default -> stitching(job, local, pose, props, light, color);
             }
@@ -161,11 +161,16 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
         return out;
     }
 
-    private void cutting(LeatherworkJob job, PoseStack pose, VertexConsumer props, int light, int color) {
+    private void cutting(LeatherworkJob job, BenchBehavior local, PoseStack pose, VertexConsumer props, int light, int color) {
         WorkPattern pattern = job.pattern();
-        // The leather sheet under the paper: a rounded rectangle around the panels' layout.
+        boolean[] panelHasCut = new boolean[pattern.panels().size()];
+        for (WorkPattern.Cut c : pattern.cuts()) panelHasCut[c.panel()] = true;
+        // The leather sheet under the paper: a rounded rectangle around the leather panels' layout.
         float minX = 1, minY = 1, maxX = 0, maxY = 0;
+        boolean hasLeather = false;
         for (WorkPattern.Panel p : pattern.panels()) {
+            if (p.isHardware()) continue;
+            hasLeather = true;
             float[] outline = WorkPattern.placePath(p, p.outline(), p.layoutX(), p.layoutY(), p.layoutRot());
             for (int i = 0; i < outline.length; i += 2) {
                 minX = Math.min(minX, outline[i] - 0.04F);
@@ -174,46 +179,70 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
                 maxY = Math.max(maxY, outline[i + 1] + 0.04F);
             }
         }
-        minX = Math.max(0.02F, minX);
-        minY = Math.max(0.02F, minY);
-        maxX = Math.min(0.98F, maxX);
-        maxY = Math.min(0.98F, maxY);
-        float[] sheet = {minX, minY, maxX, minY, maxX, maxY, minX, maxY};
-        WorkDraw.leather(pose, props, toLocal(sheet), BenchGeometry.PLANE_Y, 0.10, color, light);
-        for (WorkPattern.Panel p : pattern.panels()) {
-            float[] outline = WorkPattern.placePath(p, p.outline(), p.layoutX(), p.layoutY(), p.layoutRot());
-            WorkDraw.polyline(pose, props, polyline(closed(outline), 0.05F), UP, 0.22, 0, 0xFFF2EAD8, light, WorkDraw.PAPER);
+        if (hasLeather) {
+            minX = Math.max(0.02F, minX);
+            minY = Math.max(0.02F, minY);
+            maxX = Math.min(0.98F, maxX);
+            maxY = Math.min(0.98F, maxY);
+            float[] sheet = {minX, minY, maxX, minY, maxX, maxY, minX, maxY};
+            WorkDraw.leather(pose, props, toLocal(sheet), BenchGeometry.PLANE_Y, 0.10, color, light);
+        }
+        for (int idx = 0; idx < pattern.panels().size(); idx++) {
+            WorkPattern.Panel p = pattern.panels().get(idx);
+            if (p.isHardware()) {
+                float[] st = pattern.staging(idx);
+                Vec3 tray = BenchGeometry.point(st[0], st[1]);
+                WorkDraw.box(pose, props, tray.x - 0.9, BenchGeometry.PLANE_Y - 0.02, tray.z - 0.8,
+                        tray.x + 0.9, BenchGeometry.PLANE_Y + 0.06, tray.z + 0.8, 0xFF6A5038, light, WorkDraw.WOOD);
+                panel(pattern, idx, st, 0.04F, pose, props, light, color);
+                continue;
+            }
+            if (!panelHasCut[idx]) {
+                float[] outline = WorkPattern.placePath(p, p.outline(), p.layoutX(), p.layoutY(), p.layoutRot());
+                WorkDraw.polyline(pose, props, polyline(closed(outline), 0.06F), UP, 0.20, 0, 0xFFF2EAD8, light, WorkDraw.PAPER);
+            }
             grainMark(p, p.layoutX(), p.layoutY(), p.layoutRot(), 0.08F, pose, props, light, 0xFFCFB892);
         }
         int active = job.activeCut();
+        boolean colorblind = ClientConfig.get(ClientConfig.COLORBLIND_SAFE_COLORS);
+        boolean largeMarkers = ClientConfig.get(ClientConfig.LARGE_TARGETS) || ClientConfig.get(ClientConfig.LARGE_MINIGAME_MARKERS);
+        boolean highContrast = ClientConfig.get(ClientConfig.HIGH_CONTRAST_MINIGAMES);
         for (int c = 0; c < pattern.cuts().size(); c++) {
             float[] path = pattern.cutPath(c);
-            float progress = job.cutProgress(c);
-            List<Vec3> line = polyline(path, 0.09F);
-            if (c == active) {
-                WorkDraw.polyline(pose, props, line, UP, 0.24, 0.45, 0xFFFFE9A0, light, WorkDraw.WHITE);
-                // The bright lead follows the uncut end, including a cut resumed after leaving the station.
-                float[] start = StitchPattern.pointAt(path, progress);
-                float[] ahead = StitchPattern.pointAt(path, Math.min(1F, progress + 0.08F));
-                Vec3 a = BenchGeometry.point(start[0], start[1], 0.1F);
-                Vec3 b = BenchGeometry.point(ahead[0], ahead[1], 0.1F);
-                WorkDraw.ribbon(pose, props, a, b, UP, 0.55, 0xFFFFD050, light, WorkDraw.WHITE);
-            } else if (progress < 1F) {
-                WorkDraw.polyline(pose, props, line, UP, 0.16, 0.35, 0xA0E8E0D0, light, WorkDraw.WHITE);
+            float length = StitchPattern.length(path);
+            float frontier = local != null ? local.displayCutFrontier(job, c) : job.cutFrontier(c);
+            if (frontier >= length - 1.0E-4F) {
+                WorkDraw.polyline(pose, props, polyline(path, 0.14F), UP, 0.26, 0, 0xFF1A110A, light, WorkDraw.DARK);
+                continue;
             }
-            if (progress > 0F) {
-                // The cut itself: a dark slit as far as the blade really went.
-                List<Vec3> cut = new ArrayList<>();
-                int steps = 12;
-                for (int i = 0; i <= steps; i++) {
-                    float[] q = StitchPattern.pointAt(path, progress * i / steps);
-                    cut.add(BenchGeometry.point(q[0], q[1], 0.11F));
+            if (frontier > 1.0E-4F) {
+                float[] cutSeg = StitchPattern.subPath(path, 0F, frontier);
+                if (cutSeg.length >= 4) {
+                    WorkDraw.polyline(pose, props, polyline(cutSeg, 0.14F), UP, 0.26, 0, 0xFF1A110A, light, WorkDraw.DARK);
                 }
-                WorkDraw.polyline(pose, props, cut, UP, 0.2, 0, 0xFF1E140C, light, WorkDraw.DARK);
+            }
+            float[] uncut = StitchPattern.subPath(path, frontier, length);
+            if (c == active) {
+                int guideColor = colorblind ? 0xFFA8E8FF : (highContrast ? 0xFFFFF2A0 : 0xFFFFE588);
+                int leadColor = colorblind ? 0xFF7CD4FF : 0xFFFFC838;
+                if (uncut.length >= 4) {
+                    WorkDraw.polyline(pose, props, polyline(uncut, 0.18F), UP, 0.26, 0.42, guideColor, light, WorkDraw.WHITE);
+                }
+                float[] lead = StitchPattern.subPath(path, frontier, Math.min(length, frontier + 0.075F));
+                if (lead.length >= 4) {
+                    WorkDraw.polyline(pose, props, polyline(lead, 0.22F), UP, 0.38, 0, leadColor, light, WorkDraw.WHITE);
+                }
+                float[] at = StitchPattern.pointAt(path, Mth.clamp(frontier / Math.max(1.0E-4F, length), 0F, 1F));
+                Vec3 ringAt = BenchGeometry.point(at[0], at[1], 0.25F);
+                double ringR = largeMarkers ? 0.56 : 0.40;
+                double ringW = largeMarkers ? 0.18 : 0.13;
+                WorkDraw.ring(pose, props, ringAt.x, ringAt.y, ringAt.z, ringR, ringW, leadColor, light);
+            } else if (uncut.length >= 4) {
+                WorkDraw.polyline(pose, props, polyline(uncut, 0.10F), UP, 0.18, 0.42, 0xFFDECBA8, light, WorkDraw.WHITE);
             }
         }
         for (float[] mark : job.strayMarks()) {
-            Vec3 m = BenchGeometry.point(mark[0], mark[1], 0.1F);
+            Vec3 m = BenchGeometry.point(mark[0], mark[1], 0.16F);
             WorkDraw.ribbon(pose, props, m.add(-0.25, 0, -0.1), m.add(0.25, 0, 0.12), UP, 0.14, 0xFF2A1C10, light, WorkDraw.DARK);
         }
     }
@@ -253,38 +282,108 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
     private void panel(WorkPattern pattern, int index, float[] at, float lift, PoseStack pose, VertexConsumer props, int light, int color) {
         WorkPattern.Panel p = pattern.panels().get(index);
         float[] outline = WorkPattern.placePath(p, p.outline(), at[0], at[1], at[2]);
+        if (p.isHardware()) {
+            WorkDraw.fill(pose, props, toLocal(outline), BenchGeometry.PLANE_Y + lift + 0.15, 0xFFB8C2CC, light, WorkDraw.IRON);
+            WorkDraw.polyline(pose, props, polyline(closed(outline), lift + 0.17F), UP, 0.12, 0, 0xFFE6EEF6, light, WorkDraw.IRON);
+            return;
+        }
         WorkDraw.leather(pose, props, toLocal(outline), BenchGeometry.PLANE_Y + lift + 0.12, 0.12, color, light);
         WorkDraw.polyline(pose, props, polyline(closed(outline), lift + 0.14F), UP, 0.10, 0, WorkDraw.shade(color, 0.72F), light, WorkDraw.LEATHER);
     }
 
-    private void jig(PoseStack pose, VertexConsumer props, int light) {
-        Vec3 a = BenchGeometry.point(0.26F, 0.4F);
-        Vec3 b = BenchGeometry.point(0.74F, 0.78F);
-        WorkDraw.box(pose, props, Math.min(a.x, b.x), BenchGeometry.PLANE_Y - 0.05, Math.min(a.z, b.z), Math.max(a.x, b.x), BenchGeometry.PLANE_Y + 0.06,
-                Math.max(a.z, b.z), 0xFF8A6E50, light, WorkDraw.WOOD);
+    private void jig(WorkPattern pattern, PoseStack pose, VertexConsumer props, int light) {
+        Vec3 a = BenchGeometry.point(0.18F, 0.28F);
+        Vec3 b = BenchGeometry.point(0.82F, 0.86F);
+        WorkDraw.box(pose, props, Math.min(a.x, b.x), BenchGeometry.PLANE_Y - 0.05, Math.min(a.z, b.z), Math.max(a.x, b.x), BenchGeometry.PLANE_Y + 0.05,
+                Math.max(a.z, b.z), 0xFF7D6246, light, WorkDraw.WOOD);
+        String pres = pattern.presentation().getPath();
+        int mark = 0x60D8C4A0;
+        switch (pres) {
+            case "boot_last" -> {
+                // Twin left and right boot last silhouettes
+                WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.16F, 0.78F, 0.20F, 0.36F, 0.38F, 0.36F, 0.38F, 0.82F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+                WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.62F, 0.82F, 0.62F, 0.36F, 0.80F, 0.36F, 0.84F, 0.78F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            }
+            case "head_form" -> WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.28F, 0.66F, 0.28F, 0.42F, 0.38F, 0.30F, 0.62F, 0.30F, 0.72F, 0.42F, 0.72F, 0.66F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            case "torso_form" -> WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.22F, 0.34F, 0.78F, 0.34F, 0.80F, 0.78F, 0.20F, 0.78F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            case "leg_form" -> {
+                WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.26F, 0.28F, 0.74F, 0.28F, 0.72F, 0.84F, 0.54F, 0.84F, 0.50F, 0.56F, 0.46F, 0.84F, 0.28F, 0.84F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            }
+            case "saddle_tree" -> WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.22F, 0.48F, 0.34F, 0.28F, 0.66F, 0.28F, 0.78F, 0.48F, 0.76F, 0.76F, 0.24F, 0.76F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            case "horse_form" -> WorkDraw.polyline(pose, props, polyline(closed(new float[]{0.42F, 0.20F, 0.58F, 0.20F, 0.76F, 0.58F, 0.76F, 0.84F, 0.24F, 0.84F, 0.24F, 0.58F}), 0.06F), UP, 0.09, 0, mark, light, WorkDraw.WOOD);
+            default -> {
+            }
+        }
     }
 
     private void assembly(LeatherworkJob job, BenchBehavior local, net.minecraft.core.BlockPos pos, PoseStack pose, VertexConsumer props, int light, int color) {
         WorkPattern pattern = job.pattern();
-        jig(pose, props, light);
+        jig(pattern, pose, props, light);
+        boolean colorblind = ClientConfig.get(ClientConfig.COLORBLIND_SAFE_COLORS);
+        int carried = local != null ? local.carried() : -1;
+        int recommended = job.nextRecommendedPanel();
         for (int p = 0; p < pattern.panels().size(); p++) {
             if (job.seated(p)) continue;
             WorkPattern.Placement target = pattern.placement(p);
             WorkPattern.Panel panel = pattern.panels().get(p);
             float[] ghost = WorkPattern.placePath(panel, panel.outline(), target.x(), target.y(), target.rot());
+            boolean isCarried = carried == p;
+            boolean unlocked = job.canPlace(p);
             boolean near = false;
-            if (local != null && local.carried() == p) {
+            if (isCarried) {
                 float[] at = local.panelPlace(job, p);
-                near = Mth.sqrt((at[0] - target.x()) * (at[0] - target.x()) + (at[1] - target.y()) * (at[1] - target.y())) <= target.posTol()
-                        && Math.abs(Mth.wrapDegrees(at[2] - target.rot())) <= target.rotTol();
+                near = local.isPanelAligned(job, p, at);
+                if (!near) {
+                    Vec3 from = BenchGeometry.point(at[0], at[1], 0.22F);
+                    Vec3 to = BenchGeometry.point(target.x(), target.y(), 0.22F);
+                    WorkDraw.polyline(pose, props, List.of(from, to), UP, 0.12, 0.35, 0xD0FFE590, light, WorkDraw.WHITE);
+                    float dPos = Mth.sqrt((at[0] - target.x()) * (at[0] - target.x()) + (at[1] - target.y()) * (at[1] - target.y()));
+                    if (dPos <= target.posTol() * 2.0F && Math.abs(Mth.wrapDegrees(at[2] - target.rot())) > target.rotTol()) {
+                        Vec3 c = BenchGeometry.point(target.x(), target.y(), 0.25F);
+                        WorkDraw.ring(pose, props, c.x, c.y, c.z, 0.55, 0.12, 0xD0FFD050, light);
+                    }
+                }
             }
-            WorkDraw.polyline(pose, props, polyline(closed(ghost), 0.13F), UP, near ? 0.3 : 0.18, near ? 0 : 0.4,
-                    near ? (ClientConfig.get(ClientConfig.COLORBLIND_SAFE_COLORS) ? 0xFF9CD9FF : 0xFFB0D8A0) : 0xFFE6D5AE, light, WorkDraw.WHITE);
-            grainMark(panel, target.x(), target.y(), target.rot(), 0.14F, pose, props, light, 0xFFD6C9AD);
+            int outlineColor;
+            double width;
+            double dash;
+            if (isCarried) {
+                outlineColor = near ? (colorblind ? 0xFF7CD4FF : 0xFF7CE08A) : 0xFFFFE590;
+                width = near ? 0.30 : 0.24;
+                dash = near ? 0 : 0.35;
+                if (near) {
+                    WorkDraw.fill(pose, props, toLocal(ghost), BenchGeometry.PLANE_Y + 0.12, colorblind ? 0x507CD4FF : 0x507CE08A, light, WorkDraw.WHITE);
+                }
+            } else if (carried >= 0) {
+                outlineColor = 0x45D0C0A0;
+                width = 0.12;
+                dash = 0.45;
+            } else if (p == recommended) {
+                outlineColor = 0xFFFFE590;
+                width = 0.24;
+                dash = 0.35;
+            } else if (!unlocked) {
+                outlineColor = 0x50B8A888;
+                width = 0.12;
+                dash = 0.45;
+            } else {
+                outlineColor = 0xFFE6D5AE;
+                width = 0.18;
+                dash = 0.40;
+            }
+            WorkDraw.polyline(pose, props, polyline(closed(ghost), 0.13F), UP, width, dash, outlineColor, light, WorkDraw.WHITE);
+            if (!panel.isHardware() && (isCarried || p == recommended || carried < 0)) {
+                grainMark(panel, target.x(), target.y(), target.rot(), 0.14F, pose, props, light, 0xFFD6C9AD);
+            }
         }
         for (int p = 0; p < pattern.panels().size(); p++) {
             float[] at = local != null ? local.panelPlace(job, p) : placeRemote(job, p, pos);
             boolean lifted = local != null && local.carried() == p;
+            if (!job.seated(p) && !lifted && p == recommended) {
+                WorkPattern.Panel sp = pattern.panels().get(p);
+                float[] staged = WorkPattern.placePath(sp, sp.outline(), at[0], at[1], at[2]);
+                WorkDraw.polyline(pose, props, polyline(closed(staged), 0.22F), UP, 0.20, 0, 0xD0FFE590, light, WorkDraw.WHITE);
+            }
             panel(pattern, p, at, lifted ? 0.9F : job.seated(p) ? 0.12F : 0F, pose, props, light, color);
         }
         // Offcuts of the cut wait in the scrap pile.
@@ -304,22 +403,37 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
 
     private void stitching(LeatherworkJob job, BenchBehavior local, PoseStack pose, VertexConsumer props, int light, int color) {
         WorkPattern pattern = job.pattern();
-        jig(pose, props, light);
+        jig(pattern, pose, props, light);
         for (int p = 0; p < pattern.panels().size(); p++) {
             panel(pattern, p, new float[]{job.seatX(p), job.seatY(p), job.seatRot(p)}, 0.12F, pose, props, light, color);
         }
         float lift = 0.3F;
         int next = job.nextStitch();
         WorkPattern.Join activeJoin = next >= 0 ? pattern.joinOf(next) : null;
-        // Stitching grooves describe the whole seam; the next hole alone carries the bright interaction marker.
+        boolean colorblind = ClientConfig.get(ClientConfig.COLORBLIND_SAFE_COLORS);
+        boolean largeMarkers = ClientConfig.get(ClientConfig.LARGE_TARGETS) || ClientConfig.get(ClientConfig.LARGE_MINIGAME_MARKERS);
+        boolean highContrast = ClientConfig.get(ClientConfig.HIGH_CONTRAST_MINIGAMES);
+        // Stitching grooves describe the whole seam; the active seam and next hole carry clear directional guides.
         for (WorkPattern.Join join : pattern.joins()) {
-            int tint = join == activeJoin ? 0xFFC5AA7F : WorkDraw.shade(color, 0.72F);
+            boolean active = join == activeJoin;
+            int tint = active ? (highContrast ? 0xFFFFE590 : 0xFFD9BE8A)
+                    : join.kind() == WorkPattern.JoinKind.HARDWARE ? 0xFFBAC4CE
+                    : WorkDraw.shade(color, 0.72F);
             int[] panels = {join.panelA(), join.panelB()};
             float[][] paths = {join.pathA(), join.pathB()};
             for (int side = 0; side < 2; side++) {
                 int p = panels[side];
                 float[] path = WorkPattern.placePath(pattern.panels().get(p), paths[side], job.seatX(p), job.seatY(p), job.seatRot(p));
-                WorkDraw.polyline(pose, props, polyline(path, lift - 0.01F), UP, 0.055, 0.28, tint, light, WorkDraw.WHITE);
+                WorkDraw.polyline(pose, props, polyline(path, lift - 0.01F), UP, active ? 0.08 : 0.055, active ? 0.22 : 0.28, tint, light, WorkDraw.WHITE);
+            }
+            if (join.kind() == WorkPattern.JoinKind.FOLD) {
+                float[] pathA = WorkPattern.placePath(pattern.panels().get(join.panelA()), join.pathA(), job.seatX(join.panelA()), job.seatY(join.panelA()), job.seatRot(join.panelA()));
+                float[] pathB = WorkPattern.placePath(pattern.panels().get(join.panelB()), join.pathB(), job.seatX(join.panelB()), job.seatY(join.panelB()), job.seatRot(join.panelB()));
+                if (pathA.length == pathB.length) {
+                    float[] crease = new float[pathA.length];
+                    for (int i = 0; i < pathA.length; i++) crease[i] = (pathA[i] + pathB[i]) / 2F;
+                    WorkDraw.polyline(pose, props, polyline(crease, lift - 0.02F), UP, 0.08, 0, WorkDraw.shade(color, 0.52F), light, WorkDraw.LEATHER);
+                }
             }
         }
         for (int a = 0; a < job.stitchCount(); a++) {
@@ -331,7 +445,8 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
             float q = job.stitchQuality(a);
             if (!Float.isNaN(q)) {
                 LeatherworkJob.Tension t = job.tension(a);
-                int thread = t == LeatherworkJob.Tension.CLEAN ? 0xFFF0E2C0 : t == LeatherworkJob.Tension.SLACK ? 0xFFD8C8A8 : 0xFFE8D2B0;
+                boolean hw = pattern.joinOf(a).kind() == WorkPattern.JoinKind.HARDWARE;
+                int thread = hw ? 0xFFE6EEF6 : t == LeatherworkJob.Tension.CLEAN ? 0xFFF0E2C0 : t == LeatherworkJob.Tension.SLACK ? 0xFFD8C8A8 : 0xFFE8D2B0;
                 if (t == LeatherworkJob.Tension.SLACK) {
                     // A loose stitch bows away from the seam.
                     Vec3 mid = ha.add(hb).scale(0.5).add(f[6] * -0.5, 0.08, f[7] * 0.5);
@@ -347,22 +462,46 @@ public class LeatherworkersBenchRenderer implements BlockEntityRenderer<Leatherw
                 }
             } else if (a == next && job.pending() < 0) {
                 Vec3 c = BenchGeometry.point(f[4], f[5], lift);
-                WorkDraw.ring(pose, props, c.x, c.y + 0.02, c.z, 0.45, 0.14, 0xD0FFE9A0, light);
+                double ringR = largeMarkers ? 0.62 : 0.46;
+                double ringW = largeMarkers ? 0.20 : 0.14;
+                int ringCol = colorblind ? 0xE07CD4FF : (highContrast ? 0xFFFFEE80 : 0xD0FFE9A0);
+                WorkDraw.ring(pose, props, c.x, c.y + 0.02, c.z, ringR, ringW, ringCol, light);
+                // Directional pull guide arrow pointing along (+nx, +ny) to pullIdeal
+                float ideal = pattern.joinOf(a).pullIdeal();
+                float tx = Mth.clamp(f[4] + f[6] * ideal, 0.03F, 0.97F);
+                float ty = Mth.clamp(f[5] + f[7] * ideal, 0.03F, 0.97F);
+                Vec3 tip = BenchGeometry.point(tx, ty, lift + 0.03F);
+                Vec3 dir = tip.subtract(c);
+                double len = dir.length();
+                if (len > 0.2) {
+                    Vec3 unit = dir.scale(1.0 / len);
+                    Vec3 side = new Vec3(-unit.z, 0, unit.x).scale(0.28);
+                    Vec3 headBase = tip.subtract(unit.scale(0.35));
+                    WorkDraw.polyline(pose, props, List.of(c.add(unit.scale(0.4)), tip), UP, 0.08, 0.22, ringCol, light, WorkDraw.WHITE);
+                    WorkDraw.ribbon(pose, props, tip, headBase.add(side), UP, 0.08, ringCol, light, WorkDraw.WHITE);
+                    WorkDraw.ribbon(pose, props, tip, headBase.subtract(side), UP, 0.08, ringCol, light, WorkDraw.WHITE);
+                }
             }
         }
-        // The thread in hand: from the hole pair to where it is drawn; slack droops, taut is straight.
+        // The thread in hand: from the hole pair to where it is drawn; slack droops, taut is straight and tinted by zone.
         int pending = local != null && local.stitching() >= 0 ? local.stitching() : job.pending();
         if (pending >= 0) {
             float[] f = job.stitchFrame(pending);
             float px = local != null && local.stitching() >= 0 ? local.wx() : job.pullX();
             float py = local != null && local.stitching() >= 0 ? local.wy() : job.pullY();
             WorkPattern.Join join = pattern.joinOf(pending);
-            float across = Math.abs((px - f[4]) * f[6] + (py - f[5]) * f[7]);
+            float vx = px - f[4];
+            float vy = py - f[5];
+            float across = Math.abs(vx * f[6] + vy * f[7]);
+            float along = Mth.sqrt(Math.max(0F, vx * vx + vy * vy - across * across));
+            float drawn = Math.max(0F, across - 0.5F * along);
             float slackness = Mth.clamp(1F - across / join.pullMin(), 0F, 1F);
+            int liveColor = drawn < join.pullMin() ? 0xFFB8C4D8
+                    : drawn <= join.pullMax() ? (colorblind ? 0xFF8EE4FF : 0xFFA8F0A0) : 0xFFFFA858;
             Vec3 from = BenchGeometry.point(f[4], f[5], lift + 0.05F);
             Vec3 to = BenchGeometry.point(px, py, 0.8F);
             Vec3 mid = from.add(to).scale(0.5).add(f[7] * slackness * 0.6, -0.3 * slackness, -f[6] * slackness * 0.6);
-            WorkDraw.thread(pose, props, from, mid, to, new Vec3(0, 0, 1), 0.12, 0xFFF0E2C0, light);
+            WorkDraw.thread(pose, props, from, mid, to, new Vec3(0, 0, 1), 0.13, liveColor, light);
         }
         if (job.workStage() == LeatherworkJob.Stage.TIE || job.workStage() == LeatherworkJob.Stage.DONE) {
             int last = Math.max(0, job.stitchCount() - 1);

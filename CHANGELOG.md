@@ -1,31 +1,26 @@
 # Changelog
 
-## 1.4.0 - Diegesis at the stations
+## 1.4.0 - Standalone Stations & Leatherworking Overhaul
 
-### Upgrading from 1.3
+### Standalone Forge Architecture
 
-- **Nothing is required.** Diegesis is optional on the client and on the server. The network protocol is still 3: 1.3.0 and
-  1.4.0 clients and servers play together, with the mod's own camera. Worlds, items, datapacks, the API and the server
-  config are unchanged.
-- **Config.** Client: `focus.cinematicHost`, what shows the cinematic view: `DIEGESIS` (the default, where it is installed
-  on both sides) or `BUILT_IN`.
+- **Standalone native Forge stations.** Immersive Tanning has zero external station-UI library dependencies, running all stations natively on Forge 1.20.1 (`StationFocus`, `FocusScreen`, `StationShots`, `CameraMixin`, `GameRendererMixin`, and native `BlockEntityRenderer`s).
+- **Network protocol 3.** Compatible with 1.3.0 worlds, items, datapacks, API, and server config.
 
-### Diegesis
+### Leatherworker's Bench Assembly & Stitching Overhaul
 
-- With [Diegesis](https://modrinth.com/mod/diegesis-api) 1.x from 1.0.0-beta.15 on, on the client and the server
-  (1.0.0-beta.19.3 recommended, the latest release for Forge 1.20.1), it presents the cinematic view at the Tanner's
-  Rack, the Tanner's Vat and the Leatherworker's Bench, at the same shots and through the same glides. People and
-  animals that stand in the way dissolve, camera, zoom and shader mods that Diegesis takes care of give way to the work,
-  and your character turns to the station. Controls, work, results, keyboard play and leaving are the same.
-- The mod's own camera shows everything else, as before: reduced motion, stationary, a station where no shot fits, a client
-  or server without Diegesis, a release older than beta.15 (it is left alone), and a view Diegesis refuses or fails at,
-  which goes on from where the picture stands, under the same turn at the station.
-- The server stays the only authority: a session is let in once, on a ticket given after the mod's own checks, and holds
-  nothing to take, pour, turn or press. It ends with the turn at the station; a session another mod ends takes the turn
-  with it.
-- `/immersive_tanning report` names the Diegesis it found and whether it is used.
-- This supersedes 1.3.0's decision to leave Diegesis out (`docs/hands-on-stations.md`). `docs/compat/diegesis.md` has the
-  supported releases, how it works, and every Diegesis addition since beta.13 with what it is used for or why it is not.
+- **Structurally logical per-item blueprints:**
+  - **Boots:** Build a full pair (left and right boots: soles, uppers/vamps, and ankle cuffs) with left and right sole-welt and shaft seams.
+  - **Helmet:** Assemble left/right crown panels, brow/brim band, and chinstrap along structural crown, brow, and strap seams.
+  - **Chestplate:** Join front and back torso panels with a shoulder yoke and side lacing gusset.
+  - **Leggings:** Assemble left and right leg panels and waistband, stitching curved rise, inseams, outer seams, and waistband seams.
+  - **Saddle:** Assemble seat, left/right side flaps, girth strap, and physical **iron hardware** (rendered in metallic steel in its own side tray and lashed with string).
+  - **Horse Armor:** Layer head chamfron, neck crinet, and left/right body flanks.
+  - **Modded Leather Gear:** Extended `EquipmentSeams` tag and category/keyword resolution automatically maps modded armor, saddles, barding, straps, and tack onto sensible multi-piece layouts.
+- **Guided, glanceable assembly & stitching:**
+  - Enforced structural `depends_on` ordering (e.g. sole before upper, leather before hardware) with clear locked-piece tooltips and sub-component grouping.
+  - Item-shaped workshop forms on the bench, highlighted active panel/target outlines, dashed alignment tether, snap-aligned green/colorblind-blue preview, and subtle audio cues on snap alignment and clean thread tension.
+  - Directional pull-guide arrow on the active stitch hole pair, live tension-tinted thread, and a compact top-left step progress header (`Cut · Assemble · Stitch · Tie`).
 
 ### Fixed
 

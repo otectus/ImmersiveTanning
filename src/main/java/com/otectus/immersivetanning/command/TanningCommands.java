@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersVatBlockEntity;
-import com.otectus.immersivetanning.compat.diegesis.DiegesisSupport;
 import com.otectus.immersivetanning.compat.geneticanimals.GeneticAnimals;
 import com.otectus.immersivetanning.compat.geneticanimals.HideMode;
 import com.otectus.immersivetanning.config.ServerConfig;
@@ -62,7 +61,6 @@ public final class TanningCommands {
                     com.otectus.immersivetanning.work.WorkPatterns.failures().forEach((id, why) ->
                             source.sendSuccess(() -> Component.literal(" - Skipped work pattern " + id + ": " + why), false));
                     source.sendSuccess(() -> Component.literal(GeneticAnimals.summary()), false);
-                    source.sendSuccess(() -> Component.literal(DiegesisSupport.summary()), false);
                     int shown = 0;
                     for (String note : data.notes()) {
                         if (shown++ >= 20) break;

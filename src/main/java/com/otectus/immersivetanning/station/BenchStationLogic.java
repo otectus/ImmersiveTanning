@@ -32,6 +32,7 @@ import com.otectus.immersivetanning.work.StationLease;
 import com.otectus.immersivetanning.work.WorkAction;
 import com.otectus.immersivetanning.work.WorkCommandHandler.Reply;
 import com.otectus.immersivetanning.work.WorkNet;
+import com.otectus.immersivetanning.work.WorkPattern;
 import com.otectus.immersivetanning.work.WorkPatterns;
 import com.otectus.immersivetanning.work.WorkRules;
 import net.minecraft.core.BlockPos;
@@ -280,10 +281,17 @@ public final class BenchStationLogic {
         float x = StationCommandPacket.plane(p.xs()[0]);
         float y = StationCommandPacket.plane(p.ys()[0]);
         float rot = (p.arg(1, 3600) - 3600) / 10F;
-        LeatherworkJob.Outcome outcome = job.place(p.arg(0, -1), x, y, rot, scale(lease));
+        int panelIdx = p.arg(0, -1);
+        LeatherworkJob.Outcome outcome = job.place(panelIdx, x, y, rot, scale(lease));
         if (outcome == LeatherworkJob.Outcome.WRONG_STAGE) return Reply.refused(StationAckPacket.WRONG_STAGE);
+        if (outcome == LeatherworkJob.Outcome.OUT_OF_ORDER) return Reply.refused(StationAckPacket.OUT_OF_ORDER);
         if (outcome != LeatherworkJob.Outcome.ACCEPTED) return Reply.refused(StationAckPacket.OUT_OF_PLACE);
-        player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_PANEL.get(), SoundSource.BLOCKS, 0.8F, 1.0F);
+        WorkPattern.Panel seatedPanel = job.pattern().panels().get(panelIdx);
+        float pitch = seatedPanel.isHardware() ? 1.35F : 1.0F;
+        player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_PANEL.get(), SoundSource.BLOCKS, 0.8F, pitch);
+        if (!seatedPanel.group().isEmpty() && job.groupSeated(seatedPanel.group())) {
+            player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_TIGHTEN.get(), SoundSource.BLOCKS, 0.45F, 1.25F);
+        }
         StationEffects.send(player.serverLevel(), bench.getBlockPos(), StationEffects.PANEL, 1F);
         bench.changed();
         return Reply.OK;
@@ -331,6 +339,10 @@ public final class BenchStationLogic {
             player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_TIGHTEN.get(), SoundSource.BLOCKS,
                     tension == LeatherworkJob.Tension.CLEAN ? 0.8F : 0.6F, tension == LeatherworkJob.Tension.PUCKERED ? 1.3F
                             : tension == LeatherworkJob.Tension.SLACK ? 0.75F : 1.0F);
+            String group = job.pattern().joinOf(action).group();
+            if (!group.isEmpty() && job.groupStitched(group)) {
+                player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_TIGHTEN.get(), SoundSource.BLOCKS, 0.5F, 1.3F);
+            }
             StationEffects.send(player.serverLevel(), bench.getBlockPos(), StationEffects.STITCH, job.stitchQuality(action));
         }
         bench.changed();

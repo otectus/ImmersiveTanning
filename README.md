@@ -80,8 +80,7 @@ station.
   tools, and anyone may work a vat. **Hand off** lets the next player take over a job. Walking away, taking damage, or
   the station being broken or unloaded ends your turn at once.
 - **Views.** *Cinematic* (default) leans in with a short glide and frames each task. *Reduced motion* cuts straight to
-  the same framing, with no sway. *Stationary* keeps your own view, with larger targets. The cinematic view is presented
-  by Diegesis where it is installed (see Compatibility) and by the mod's own camera everywhere else; the work is the same.
+  the same framing, with no sway. *Stationary* keeps your own view, with larger targets. All views use the mod's built-in camera; the work is the same.
 - **Accessibility.** Toggle gestures, full keyboard control, larger targets, an assisted profile (wider guides and pull
   band, the same best quality; servers may refuse it), a labelled tension gauge, high-contrast plates, and every sound
   subtitled. None of these changes scoring.
@@ -166,24 +165,6 @@ Everything below is data or an optional hook; none of these mods is required.
   the view (`focus.jadeInFocus` keeps it).
 - **Performance mods** - the Binding Leather ingredient hook applies after FastSuite's and ModernFix's rewrites of
   `Ingredient#getItems`.
-- **Diegesis** - with Diegesis 1.x from 1.0.0-beta.15 on (tested with 1.0.0-beta.19.3) on the client and the server, it
-  presents the cinematic view at the stations (see below).
-
-### Diegesis
-
-[Diegesis](https://modrinth.com/mod/diegesis-api) (mod id `diegesis`), the library for in-world block interfaces, is
-optional on both sides. The full guide, with the supported releases and what every Diegesis feature since beta.13 is used
-for or why not, is [docs/compat/diegesis.md](docs/compat/diegesis.md).
-
-- **The same view.** The framing, the controls, the work and its rules are the same. People and animals that stand in the
-  way dissolve, and the camera, zoom and shader mods Diegesis takes care of give way to the work.
-- **Only the view.** The server lets a player's Diegesis session in on a single-use ticket, after its own checks. Nothing
-  can be taken, poured or pressed through the library: every stroke still goes through the mod's own commands.
-- **Never in the way.** Chat, the pause menu and JEI open over the view and it is there when they close; leaving gives back
-  control at once. Reduced motion, stationary, a station where no shot fits, a server or client without Diegesis, an older
-  release, and a view Diegesis refuses or fails at are all shown by the mod's own camera.
-- `focus.cinematicHost = "BUILT_IN"` (client config) always uses the mod's own camera. `/immersive_tanning report` says
-  which Diegesis was found and whether it is used.
 
 ### Genetic Animals
 
@@ -463,8 +444,6 @@ python3 tools/generate_compat_recipes.py --check   # Ice and Fire recipes and sc
 ./gradlew runGameTestServer -PgeneticAnimals     # the GameTests with the pinned Genetic Animals release loaded
 ./gradlew geneticAnimalsJar && python3 tools/packtest/ultima_pack_test.py --genetic-animals --pack-mods jei-,butchery- --expect geneticanimals
                                  # the jar with Genetic Animals (and only the named pack jars) in a real instance
-./gradlew runGameTestServer -PnoDiegesis         # development runs load the recommended Diegesis; this one does not
-./gradlew runClient -PsmokeTest -PbuiltInHost    # the smoke test with the mod's own camera showing every view
 ```
 
 Licensed under GPL-3.0.

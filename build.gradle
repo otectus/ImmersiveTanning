@@ -51,17 +51,11 @@ minecraft {
                 workingDirectory project.file(runDir)
                 property 'immersive_tanning.smoketest.output', file("${runDir}/smoketest").absolutePath
                 mods { immersive_tanning_smoketest { source sourceSets.smokeTest } }
-                // Who must show the cinematic view in this run (HostTour): Diegesis, unless -PnoDiegesis leaves it out or
-                // -PbuiltInHost sets focus.cinematicHost = BUILT_IN. -PrealKeys: also work with the physical keyboard (X11).
-                def host = project.hasProperty('noDiegesis') || project.hasProperty('builtInHost') ? 'built_in' : 'diegesis'
-                property 'immersive_tanning.smoketest.host', host
                 if (project.hasProperty('realKeys')) property 'immersive_tanning.smoketest.keys', file('tools/smoke_keys.py').absolutePath
                 if (project.hasProperty('hostLan')) property 'immersive_tanning.smoketest.lan', project.property('hostLan')
                 if (project.hasProperty('joinServer')) {
                     property 'immersive_tanning.smoketest.join', project.property('joinServer')
                     args '--username', 'Guest' // not the host's own name
-                    // -PjoinHost=built_in: that server has no Diegesis.
-                    property 'immersive_tanning.smoketest.join.host', project.findProperty('joinHost') ?: host
                 }
             }
         }
@@ -69,10 +63,6 @@ minecraft {
         gameTestServer {
             // -PgeneticAnimals: the same GameTests with Genetic Animals loaded, in a world and config of their own.
             workingDirectory project.file(project.hasProperty('geneticAnimals') ? 'run-gametest-ga' : 'run-gametest')
-            // What this run must find (DiegesisGameTests fails otherwise): the Diegesis it was given, none (-PnoDiegesis), or one
-            // that must be left alone (-PunsupportedDiegesis, with a -PdiegesisRuntime outside the supported range).
-            property 'immersive_tanning.gametest.diegesis', project.hasProperty('noDiegesis') ? 'absent'
-                    : project.hasProperty('unsupportedDiegesis') ? 'unsupported' : 'ready'
             mods { immersive_tanning { source sourceSets.gameTest } }
         }
     }
@@ -97,11 +87,6 @@ configurations {
         canBeConsumed = false
         transitive = false
     }
-    // The recommended Diegesis release exactly as published, for its hash check and production runs.
-    diegesis {
-        canBeConsumed = false
-        transitive = false
-    }
 }
 
 dependencies {
@@ -116,14 +101,6 @@ dependencies {
     geneticAnimals "maven.modrinth:genetic-animals:${genetic_animals_version}"
     if (project.hasProperty('geneticAnimals')) {
         runtimeOnly fg.deobf("maven.modrinth:genetic-animals:${genetic_animals_version}")
-    }
-    // Optional integration: only compat/diegesis and client/compat/diegesis name a Diegesis type, and they are loaded only
-    // with a supported release present. The runtime names the project by its id: one module name for both files would make
-    // Gradle pick one version for the compile and the run.
-    compileOnly fg.deobf("maven.modrinth:diegesis-api:${diegesis_compile_modrinth_id}")
-    diegesis "maven.modrinth:diegesis-api:${diegesis_modrinth_id}"
-    if (!project.hasProperty('noDiegesis')) {
-        runtimeOnly fg.deobf("maven.modrinth:pyljrXOa:${project.findProperty('diegesisRuntime') ?: diegesis_modrinth_id}")
     }
 }
 
@@ -140,7 +117,6 @@ def pinnedJar = { String taskName, Configuration files, String title, String exp
     }
 }
 pinnedJar('geneticAnimalsJar', configurations.geneticAnimals, "Genetic Animals ${genetic_animals_version}", genetic_animals_sha1)
-pinnedJar('diegesisJar', configurations.diegesis, "Diegesis ${diegesis_version}", diegesis_sha1)
 
 if (project.hasProperty('geneticAnimals')) {
     tasks.matching { it.name.startsWith('prepareRun') }.configureEach { dependsOn 'geneticAnimalsJar' }
@@ -149,8 +125,7 @@ if (project.hasProperty('geneticAnimals')) {
 tasks.named('processResources', ProcessResources).configure {
     def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, mod_license: mod_license,
                       mod_authors: mod_authors, minecraft_version_range: minecraft_version_range,
-                      forge_version_range: forge_version_range, loader_version_range: loader_version_range,
-                      diegesis_version: diegesis_version, diegesis_version_range: diegesis_version_range]
+                      forge_version_range: forge_version_range, loader_version_range: loader_version_range]
     inputs.properties properties
     filesMatching('META-INF/mods.toml') { expand properties }
 }

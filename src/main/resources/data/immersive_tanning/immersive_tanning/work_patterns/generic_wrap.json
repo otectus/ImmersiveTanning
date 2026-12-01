@@ -3,96 +3,39 @@
   "panels": [
     {
       "id": "front",
+      "group": "wrap",
       "outline": [
-        [
-          0.1,
-          0.1
-        ],
-        [
-          0.9,
-          0.1
-        ],
-        [
-          0.9,
-          0.9
-        ],
-        [
-          0.1,
-          0.9
-        ]
+        [0.10, 0.10], [0.90, 0.10], [0.90, 0.90], [0.10, 0.90]
       ],
-      "size": [
-        0.36,
-        0.42
-      ],
-      "layout": [
-        0.3,
-        0.55
-      ]
+      "size": [0.34, 0.40],
+      "layout": [0.28, 0.55],
+      "layout_rotation_deg": 0
     },
     {
       "id": "back",
+      "group": "wrap",
       "outline": [
-        [
-          0.1,
-          0.1
-        ],
-        [
-          0.9,
-          0.1
-        ],
-        [
-          0.9,
-          0.9
-        ],
-        [
-          0.1,
-          0.9
-        ]
+        [0.10, 0.10], [0.90, 0.10], [0.90, 0.90], [0.10, 0.90]
       ],
-      "size": [
-        0.36,
-        0.42
-      ],
-      "layout": [
-        0.7,
-        0.55
-      ],
+      "size": [0.34, 0.40],
+      "layout": [0.72, 0.55],
       "layout_rotation_deg": 15
     }
   ],
   "cuts": [
     {
-      "id": "front_trim",
+      "id": "front_cut",
       "panel": "front",
       "path": [
-        [
-          0.1,
-          0.1
-        ],
-        [
-          0.9,
-          0.1
-        ]
+        [0.10, 0.10], [0.90, 0.10], [0.90, 0.90], [0.10, 0.90], [0.10, 0.10]
       ],
       "tolerance": 0.045
     },
     {
-      "id": "back_trim",
+      "id": "back_cut",
       "panel": "back",
       "path": [
-        [
-          0.1,
-          0.1
-        ],
-        [
-          0.9,
-          0.1
-        ],
-        [
-          0.9,
-          0.9
-        ]
+        [0.10, 0.10], [0.90, 0.10], [0.90, 0.90], [0.10, 0.90], [0.10, 0.10]
       ],
       "tolerance": 0.045
     }
@@ -101,102 +44,40 @@
     {
       "panel": "front",
       "anchor": "jig_front",
-      "target": [
-        0.36,
-        0.56
-      ],
+      "target": [0.35, 0.56],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
       "panel": "back",
       "anchor": "jig_back",
-      "target": [
-        0.64,
-        0.56
-      ],
+      "target": [0.65, 0.56],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     }
   ],
   "joins": [
     {
       "id": "side",
-      "a": {
-        "panel": "front",
-        "path": [
-          [
-            0.85,
-            0.2
-          ],
-          [
-            0.85,
-            0.8
-          ]
-        ]
-      },
-      "b": {
-        "panel": "back",
-        "path": [
-          [
-            0.15,
-            0.2
-          ],
-          [
-            0.15,
-            0.8
-          ]
-        ]
-      },
+      "group": "wrap",
+      "kind": "seam",
+      "a": { "panel": "front", "path": [[0.85, 0.20], [0.85, 0.80]] },
+      "b": { "panel": "back", "path": [[0.15, 0.20], [0.15, 0.80]] },
       "actions": 5,
-      "pull": {
-        "min": 0.185,
-        "ideal": 0.23,
-        "max": 0.285
-      }
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
       "id": "bound_edge",
-      "a": {
-        "panel": "front",
-        "path": [
-          [
-            0.2,
-            0.8
-          ],
-          [
-            0.7,
-            0.8
-          ]
-        ]
-      },
-      "b": {
-        "panel": "front",
-        "path": [
-          [
-            0.2,
-            0.7
-          ],
-          [
-            0.7,
-            0.7
-          ]
-        ]
-      },
+      "group": "wrap",
+      "kind": "fold",
+      "a": { "panel": "front", "path": [[0.20, 0.72], [0.70, 0.72]] },
+      "b": { "panel": "front", "path": [[0.20, 0.62], [0.70, 0.62]] },
       "actions": 3,
-      "pull": {
-        "min": 0.155,
-        "ideal": 0.2,
-        "max": 0.255
-      }
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
     }
   ],
-  "quality_weights": {
-    "cutting": 0.3,
-    "assembly": 0.2,
-    "stitching": 0.5
-  },
+  "quality_weights": { "cutting": 0.3, "assembly": 0.2, "stitching": 0.5 },
   "presentation": "immersive_tanning:generic_wrap"
 }

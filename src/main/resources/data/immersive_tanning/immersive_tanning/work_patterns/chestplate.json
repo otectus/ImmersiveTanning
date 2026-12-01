@@ -2,509 +2,164 @@
   "schema_version": 1,
   "panels": [
     {
-      "id": "front",
+      "id": "front_panel",
+      "group": "torso",
       "outline": [
-        [
-          0.15,
-          0.02
-        ],
-        [
-          0.35,
-          0.02
-        ],
-        [
-          0.39,
-          0.1
-        ],
-        [
-          0.5,
-          0.16
-        ],
-        [
-          0.61,
-          0.1
-        ],
-        [
-          0.65,
-          0.02
-        ],
-        [
-          0.85,
-          0.02
-        ],
-        [
-          0.87,
-          0.16
-        ],
-        [
-          0.8,
-          0.25
-        ],
-        [
-          0.88,
-          0.34
-        ],
-        [
-          0.83,
-          0.63
-        ],
-        [
-          0.9,
-          0.95
-        ],
-        [
-          0.72,
-          0.98
-        ],
-        [
-          0.28,
-          0.98
-        ],
-        [
-          0.1,
-          0.95
-        ],
-        [
-          0.17,
-          0.63
-        ],
-        [
-          0.12,
-          0.34
-        ],
-        [
-          0.2,
-          0.25
-        ],
-        [
-          0.13,
-          0.16
-        ]
+        [0.14, 0.04], [0.34, 0.04], [0.50, 0.18], [0.66, 0.04],
+        [0.86, 0.04], [0.88, 0.20], [0.80, 0.32], [0.88, 0.44],
+        [0.84, 0.95], [0.16, 0.95], [0.12, 0.44], [0.20, 0.32], [0.12, 0.20]
       ],
-      "size": [
-        0.36,
-        0.5
-      ],
-      "layout": [
-        0.27,
-        0.5
-      ],
+      "size": [0.28, 0.44],
+      "layout": [0.22, 0.52],
       "layout_rotation_deg": -15
     },
     {
-      "id": "back",
+      "id": "back_panel",
+      "group": "torso",
       "outline": [
-        [
-          0.15,
-          0.02
-        ],
-        [
-          0.38,
-          0.02
-        ],
-        [
-          0.5,
-          0.07
-        ],
-        [
-          0.62,
-          0.02
-        ],
-        [
-          0.85,
-          0.02
-        ],
-        [
-          0.87,
-          0.16
-        ],
-        [
-          0.8,
-          0.25
-        ],
-        [
-          0.88,
-          0.34
-        ],
-        [
-          0.83,
-          0.63
-        ],
-        [
-          0.9,
-          0.95
-        ],
-        [
-          0.72,
-          0.98
-        ],
-        [
-          0.28,
-          0.98
-        ],
-        [
-          0.1,
-          0.95
-        ],
-        [
-          0.17,
-          0.63
-        ],
-        [
-          0.12,
-          0.34
-        ],
-        [
-          0.2,
-          0.25
-        ],
-        [
-          0.13,
-          0.16
-        ]
+        [0.14, 0.04], [0.38, 0.04], [0.50, 0.09], [0.62, 0.04],
+        [0.86, 0.04], [0.88, 0.20], [0.80, 0.32], [0.88, 0.44],
+        [0.84, 0.95], [0.16, 0.95], [0.12, 0.44], [0.20, 0.32], [0.12, 0.20]
       ],
-      "size": [
-        0.36,
-        0.5
-      ],
-      "layout": [
-        0.73,
-        0.5
-      ],
+      "size": [0.28, 0.44],
+      "layout": [0.78, 0.52],
       "layout_rotation_deg": 15
+    },
+    {
+      "id": "shoulder_yoke",
+      "group": "shoulders",
+      "depends_on": ["front_panel", "back_panel"],
+      "outline": [
+        [0.06, 0.16], [0.94, 0.16], [0.94, 0.84], [0.06, 0.84]
+      ],
+      "size": [0.18, 0.10],
+      "layout": [0.50, 0.22],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "side_gusset",
+      "group": "sides",
+      "depends_on": ["front_panel", "back_panel"],
+      "outline": [
+        [0.10, 0.06], [0.90, 0.06], [0.84, 0.94], [0.16, 0.94]
+      ],
+      "size": [0.12, 0.24],
+      "layout": [0.50, 0.78],
+      "layout_rotation_deg": 0
     }
   ],
   "cuts": [
     {
-      "id": "neck",
-      "panel": "front",
+      "id": "front_cut",
+      "panel": "front_panel",
       "path": [
-        [
-          0.35,
-          0.02
-        ],
-        [
-          0.39,
-          0.1
-        ],
-        [
-          0.5,
-          0.16
-        ],
-        [
-          0.61,
-          0.1
-        ],
-        [
-          0.65,
-          0.02
-        ]
+        [0.14, 0.04], [0.34, 0.04], [0.50, 0.18], [0.66, 0.04],
+        [0.86, 0.04], [0.88, 0.20], [0.80, 0.32], [0.88, 0.44],
+        [0.84, 0.95], [0.16, 0.95], [0.12, 0.44], [0.20, 0.32],
+        [0.12, 0.20], [0.14, 0.04]
       ],
-      "tolerance": 0.03
+      "tolerance": 0.045
     },
     {
-      "id": "armhole_front",
-      "panel": "front",
+      "id": "back_cut",
+      "panel": "back_panel",
       "path": [
-        [
-          0.85,
-          0.02
-        ],
-        [
-          0.87,
-          0.16
-        ],
-        [
-          0.8,
-          0.25
-        ],
-        [
-          0.88,
-          0.34
-        ]
+        [0.14, 0.04], [0.38, 0.04], [0.50, 0.09], [0.62, 0.04],
+        [0.86, 0.04], [0.88, 0.20], [0.80, 0.32], [0.88, 0.44],
+        [0.84, 0.95], [0.16, 0.95], [0.12, 0.44], [0.20, 0.32],
+        [0.12, 0.20], [0.14, 0.04]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "armhole_back",
-      "panel": "back",
+      "id": "shoulder_cut",
+      "panel": "shoulder_yoke",
       "path": [
-        [
-          0.12,
-          0.34
-        ],
-        [
-          0.2,
-          0.25
-        ],
-        [
-          0.13,
-          0.16
-        ],
-        [
-          0.15,
-          0.02
-        ]
+        [0.06, 0.16], [0.94, 0.16], [0.94, 0.84], [0.06, 0.84], [0.06, 0.16]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "waist_front",
-      "panel": "front",
+      "id": "gusset_cut",
+      "panel": "side_gusset",
       "path": [
-        [
-          0.88,
-          0.34
-        ],
-        [
-          0.83,
-          0.63
-        ],
-        [
-          0.9,
-          0.95
-        ],
-        [
-          0.72,
-          0.98
-        ],
-        [
-          0.28,
-          0.98
-        ],
-        [
-          0.1,
-          0.95
-        ]
+        [0.10, 0.06], [0.90, 0.06], [0.84, 0.94], [0.16, 0.94], [0.10, 0.06]
       ],
-      "tolerance": 0.035
-    },
-    {
-      "id": "waist_back",
-      "panel": "back",
-      "path": [
-        [
-          0.88,
-          0.34
-        ],
-        [
-          0.83,
-          0.63
-        ],
-        [
-          0.9,
-          0.95
-        ],
-        [
-          0.72,
-          0.98
-        ],
-        [
-          0.28,
-          0.98
-        ],
-        [
-          0.1,
-          0.95
-        ]
-      ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     }
   ],
   "assembly": [
     {
-      "panel": "front",
+      "panel": "front_panel",
       "anchor": "torso_form",
-      "target": [
-        0.36,
-        0.55
-      ],
+      "target": [0.30, 0.56],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
-      "panel": "back",
+      "panel": "back_panel",
       "anchor": "torso_form",
-      "target": [
-        0.64,
-        0.55
-      ],
+      "target": [0.70, 0.56],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "shoulder_yoke",
+      "anchor": "torso_form",
+      "target": [0.50, 0.38],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "side_gusset",
+      "anchor": "torso_form",
+      "target": [0.50, 0.64],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     }
   ],
   "joins": [
     {
-      "id": "side",
-      "a": {
-        "panel": "front",
-        "path": [
-          [
-            0.81,
-            0.36
-          ],
-          [
-            0.77,
-            0.63
-          ],
-          [
-            0.83,
-            0.91
-          ]
-        ]
-      },
-      "b": {
-        "panel": "back",
-        "path": [
-          [
-            0.19,
-            0.36
-          ],
-          [
-            0.23,
-            0.63
-          ],
-          [
-            0.17,
-            0.91
-          ]
-        ]
-      },
-      "actions": 5,
-      "pull": {
-        "min": 0.195,
-        "ideal": 0.24,
-        "max": 0.295
-      }
-    },
-    {
-      "id": "shoulder",
-      "a": {
-        "panel": "front",
-        "path": [
-          [
-            0.68,
-            0.075
-          ],
-          [
-            0.81,
-            0.075
-          ]
-        ]
-      },
-      "b": {
-        "panel": "back",
-        "path": [
-          [
-            0.19,
-            0.075
-          ],
-          [
-            0.32,
-            0.075
-          ]
-        ]
-      },
+      "id": "shoulder_front",
+      "group": "shoulders",
+      "kind": "seam",
+      "a": { "panel": "shoulder_yoke", "path": [[0.12, 0.80], [0.12, 0.20]] },
+      "b": { "panel": "front_panel", "path": [[0.82, 0.14], [0.82, 0.06]] },
       "actions": 2,
-      "pull": {
-        "min": 0.175,
-        "ideal": 0.22,
-        "max": 0.275
-      }
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
     },
     {
-      "id": "front_hem",
-      "a": {
-        "panel": "front",
-        "path": [
-          [
-            0.22,
-            0.94
-          ],
-          [
-            0.5,
-            0.94
-          ],
-          [
-            0.78,
-            0.94
-          ]
-        ]
-      },
-      "b": {
-        "panel": "front",
-        "path": [
-          [
-            0.22,
-            0.87
-          ],
-          [
-            0.5,
-            0.87
-          ],
-          [
-            0.78,
-            0.87
-          ]
-        ]
-      },
+      "id": "shoulder_back",
+      "group": "shoulders",
+      "kind": "seam",
+      "a": { "panel": "shoulder_yoke", "path": [[0.88, 0.20], [0.88, 0.80]] },
+      "b": { "panel": "back_panel", "path": [[0.18, 0.06], [0.18, 0.14]] },
+      "actions": 2,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
+    },
+    {
+      "id": "side_front",
+      "group": "sides",
+      "kind": "seam",
+      "a": { "panel": "front_panel", "path": [[0.82, 0.48], [0.82, 0.90]] },
+      "b": { "panel": "side_gusset", "path": [[0.16, 0.12], [0.16, 0.88]] },
       "actions": 4,
-      "pull": {
-        "min": 0.145,
-        "ideal": 0.19,
-        "max": 0.245
-      }
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
-      "id": "back_neck",
-      "a": {
-        "panel": "back",
-        "path": [
-          [
-            0.27,
-            0.1
-          ],
-          [
-            0.5,
-            0.14
-          ],
-          [
-            0.73,
-            0.1
-          ]
-        ]
-      },
-      "b": {
-        "panel": "back",
-        "path": [
-          [
-            0.27,
-            0.17
-          ],
-          [
-            0.5,
-            0.21
-          ],
-          [
-            0.73,
-            0.17
-          ]
-        ]
-      },
-      "actions": 3,
-      "pull": {
-        "min": 0.135,
-        "ideal": 0.18,
-        "max": 0.235
-      }
+      "id": "side_back",
+      "group": "sides",
+      "kind": "seam",
+      "a": { "panel": "side_gusset", "path": [[0.84, 0.88], [0.84, 0.12]] },
+      "b": { "panel": "back_panel", "path": [[0.18, 0.90], [0.18, 0.48]] },
+      "actions": 4,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     }
   ],
-  "quality_weights": {
-    "cutting": 0.3,
-    "assembly": 0.2,
-    "stitching": 0.5
-  },
+  "quality_weights": { "cutting": 0.3, "assembly": 0.2, "stitching": 0.5 },
   "presentation": "immersive_tanning:torso_form"
 }

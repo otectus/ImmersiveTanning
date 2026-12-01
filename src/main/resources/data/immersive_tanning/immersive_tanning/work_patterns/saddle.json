@@ -3,475 +3,190 @@
   "panels": [
     {
       "id": "seat",
+      "group": "tree",
       "outline": [
-        [
-          0.02,
-          0.5
-        ],
-        [
-          0.12,
-          0.2
-        ],
-        [
-          0.35,
-          0.08
-        ],
-        [
-          0.5,
-          0.2
-        ],
-        [
-          0.65,
-          0.08
-        ],
-        [
-          0.88,
-          0.2
-        ],
-        [
-          0.98,
-          0.5
-        ],
-        [
-          0.88,
-          0.82
-        ],
-        [
-          0.5,
-          0.96
-        ],
-        [
-          0.12,
-          0.82
-        ]
+        [0.04, 0.50], [0.14, 0.18], [0.36, 0.08], [0.50, 0.20],
+        [0.64, 0.08], [0.86, 0.18], [0.96, 0.50], [0.86, 0.84],
+        [0.50, 0.94], [0.14, 0.84]
       ],
-      "size": [
-        0.46,
-        0.34
-      ],
-      "layout": [
-        0.32,
-        0.38
-      ]
+      "size": [0.36, 0.24],
+      "layout": [0.42, 0.24],
+      "layout_rotation_deg": 0
     },
     {
-      "id": "pad",
+      "id": "left_flap",
+      "group": "flaps",
+      "depends_on": ["seat"],
       "outline": [
-        [
-          0.05,
-          0.2
-        ],
-        [
-          0.2,
-          0.04
-        ],
-        [
-          0.8,
-          0.04
-        ],
-        [
-          0.95,
-          0.2
-        ],
-        [
-          0.95,
-          0.8
-        ],
-        [
-          0.8,
-          0.96
-        ],
-        [
-          0.2,
-          0.96
-        ],
-        [
-          0.05,
-          0.8
-        ]
+        [0.08, 0.12], [0.92, 0.06], [0.94, 0.88], [0.50, 0.96], [0.06, 0.82]
       ],
-      "size": [
-        0.4,
-        0.22
-      ],
-      "layout": [
-        0.32,
-        0.78
-      ]
+      "size": [0.20, 0.26],
+      "layout": [0.24, 0.74],
+      "layout_rotation_deg": -15
     },
     {
-      "id": "strap",
+      "id": "right_flap",
+      "group": "flaps",
+      "depends_on": ["seat"],
       "outline": [
-        [
-          0.02,
-          0.15
-        ],
-        [
-          0.98,
-          0.15
-        ],
-        [
-          0.98,
-          0.85
-        ],
-        [
-          0.02,
-          0.85
-        ]
+        [0.08, 0.06], [0.92, 0.12], [0.94, 0.82], [0.50, 0.96], [0.06, 0.88]
       ],
-      "size": [
-        0.5,
-        0.1
+      "size": [0.20, 0.26],
+      "layout": [0.68, 0.74],
+      "layout_rotation_deg": 15
+    },
+    {
+      "id": "girth_strap",
+      "group": "straps",
+      "depends_on": ["left_flap", "right_flap"],
+      "outline": [
+        [0.04, 0.16], [0.96, 0.16], [0.96, 0.84], [0.04, 0.84]
       ],
-      "layout": [
-        0.78,
-        0.5
+      "size": [0.46, 0.09],
+      "layout": [0.45, 0.47],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "iron_hardware",
+      "kind": "hardware",
+      "group": "hardware",
+      "depends_on": ["girth_strap"],
+      "outline": [
+        [0.10, 0.12], [0.90, 0.12], [0.94, 0.50], [0.84, 0.88],
+        [0.16, 0.88], [0.06, 0.50]
       ],
-      "layout_rotation_deg": 90
+      "size": [0.16, 0.12],
+      "layout": [0.88, 0.16],
+      "layout_rotation_deg": 0
     }
   ],
   "cuts": [
     {
-      "id": "pommel",
+      "id": "seat_cut",
       "panel": "seat",
       "path": [
-        [
-          0.12,
-          0.2
-        ],
-        [
-          0.35,
-          0.08
-        ],
-        [
-          0.5,
-          0.2
-        ],
-        [
-          0.65,
-          0.08
-        ],
-        [
-          0.88,
-          0.2
-        ]
+        [0.04, 0.50], [0.14, 0.18], [0.36, 0.08], [0.50, 0.20],
+        [0.64, 0.08], [0.86, 0.18], [0.96, 0.50], [0.86, 0.84],
+        [0.50, 0.94], [0.14, 0.84], [0.04, 0.50]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "cantle",
-      "panel": "seat",
+      "id": "left_flap_cut",
+      "panel": "left_flap",
       "path": [
-        [
-          0.98,
-          0.5
-        ],
-        [
-          0.88,
-          0.82
-        ],
-        [
-          0.5,
-          0.96
-        ],
-        [
-          0.12,
-          0.82
-        ],
-        [
-          0.02,
-          0.5
-        ]
+        [0.08, 0.12], [0.92, 0.06], [0.94, 0.88], [0.50, 0.96],
+        [0.06, 0.82], [0.08, 0.12]
       ],
-      "tolerance": 0.032
+      "tolerance": 0.045
     },
     {
-      "id": "pad_top",
-      "panel": "pad",
+      "id": "right_flap_cut",
+      "panel": "right_flap",
       "path": [
-        [
-          0.05,
-          0.2
-        ],
-        [
-          0.2,
-          0.04
-        ],
-        [
-          0.8,
-          0.04
-        ],
-        [
-          0.95,
-          0.2
-        ]
+        [0.08, 0.06], [0.92, 0.12], [0.94, 0.82], [0.50, 0.96],
+        [0.06, 0.88], [0.08, 0.06]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     },
     {
-      "id": "pad_bottom",
-      "panel": "pad",
+      "id": "girth_cut",
+      "panel": "girth_strap",
       "path": [
-        [
-          0.95,
-          0.8
-        ],
-        [
-          0.8,
-          0.96
-        ],
-        [
-          0.2,
-          0.96
-        ],
-        [
-          0.05,
-          0.8
-        ]
+        [0.04, 0.16], [0.96, 0.16], [0.96, 0.84], [0.04, 0.84], [0.04, 0.16]
       ],
-      "tolerance": 0.035
-    },
-    {
-      "id": "girth",
-      "panel": "strap",
-      "path": [
-        [
-          0.02,
-          0.15
-        ],
-        [
-          0.98,
-          0.15
-        ],
-        [
-          0.98,
-          0.85
-        ]
-      ],
-      "tolerance": 0.03
+      "tolerance": 0.045
     }
   ],
   "assembly": [
     {
       "panel": "seat",
-      "anchor": "seat_form",
-      "target": [
-        0.5,
-        0.4
-      ],
+      "anchor": "saddle_tree",
+      "target": [0.50, 0.36],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
-      "panel": "pad",
-      "anchor": "pad_form",
-      "target": [
-        0.5,
-        0.69
-      ],
+      "panel": "left_flap",
+      "anchor": "saddle_tree",
+      "target": [0.28, 0.55],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
-      "panel": "strap",
-      "anchor": "strap_form",
-      "target": [
-        0.5,
-        0.88
-      ],
+      "panel": "right_flap",
+      "anchor": "saddle_tree",
+      "target": [0.72, 0.55],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "girth_strap",
+      "anchor": "saddle_tree",
+      "target": [0.50, 0.72],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "iron_hardware",
+      "anchor": "saddle_tree",
+      "target": [0.50, 0.85],
+      "rotation_deg": 0,
+      "position_tolerance": 0.065,
+      "rotation_tolerance_deg": 18
     }
   ],
   "joins": [
     {
-      "id": "seat_pad",
-      "a": {
-        "panel": "seat",
-        "path": [
-          [
-            0.3,
-            0.82
-          ],
-          [
-            0.5,
-            0.89
-          ],
-          [
-            0.7,
-            0.82
-          ]
-        ]
-      },
-      "b": {
-        "panel": "pad",
-        "path": [
-          [
-            0.27,
-            0.12
-          ],
-          [
-            0.5,
-            0.18
-          ],
-          [
-            0.73,
-            0.12
-          ]
-        ]
-      },
-      "actions": 4,
-      "pull": {
-        "min": 0.195,
-        "ideal": 0.24,
-        "max": 0.295
-      }
-    },
-    {
-      "id": "girth",
-      "a": {
-        "panel": "pad",
-        "path": [
-          [
-            0.25,
-            0.85
-          ],
-          [
-            0.75,
-            0.85
-          ]
-        ]
-      },
-      "b": {
-        "panel": "strap",
-        "path": [
-          [
-            0.3,
-            0.25
-          ],
-          [
-            0.7,
-            0.25
-          ]
-        ]
-      },
-      "actions": 4,
-      "pull": {
-        "min": 0.225,
-        "ideal": 0.27,
-        "max": 0.325
-      }
-    },
-    {
-      "id": "pommel_binding",
-      "a": {
-        "panel": "seat",
-        "path": [
-          [
-            0.18,
-            0.28
-          ],
-          [
-            0.35,
-            0.18
-          ],
-          [
-            0.5,
-            0.29
-          ],
-          [
-            0.65,
-            0.18
-          ],
-          [
-            0.82,
-            0.28
-          ]
-        ]
-      },
-      "b": {
-        "panel": "seat",
-        "path": [
-          [
-            0.18,
-            0.38
-          ],
-          [
-            0.35,
-            0.28
-          ],
-          [
-            0.5,
-            0.39
-          ],
-          [
-            0.65,
-            0.28
-          ],
-          [
-            0.82,
-            0.38
-          ]
-        ]
-      },
-      "actions": 4,
-      "pull": {
-        "min": 0.155,
-        "ideal": 0.2,
-        "max": 0.255
-      }
-    },
-    {
-      "id": "cantle_binding",
-      "a": {
-        "panel": "seat",
-        "path": [
-          [
-            0.22,
-            0.75
-          ],
-          [
-            0.5,
-            0.85
-          ],
-          [
-            0.78,
-            0.75
-          ]
-        ]
-      },
-      "b": {
-        "panel": "seat",
-        "path": [
-          [
-            0.22,
-            0.65
-          ],
-          [
-            0.5,
-            0.75
-          ],
-          [
-            0.78,
-            0.65
-          ]
-        ]
-      },
+      "id": "left_flap_seam",
+      "group": "flaps",
+      "kind": "seam",
+      "a": { "panel": "seat", "path": [[0.14, 0.78], [0.34, 0.84]] },
+      "b": { "panel": "left_flap", "path": [[0.72, 0.14], [0.88, 0.24]] },
       "actions": 3,
-      "pull": {
-        "min": 0.175,
-        "ideal": 0.22,
-        "max": 0.275
-      }
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
+    },
+    {
+      "id": "right_flap_seam",
+      "group": "flaps",
+      "kind": "seam",
+      "a": { "panel": "seat", "path": [[0.66, 0.84], [0.86, 0.78]] },
+      "b": { "panel": "right_flap", "path": [[0.12, 0.24], [0.28, 0.14]] },
+      "actions": 3,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
+    },
+    {
+      "id": "girth_left",
+      "group": "straps",
+      "kind": "seam",
+      "a": { "panel": "left_flap", "path": [[0.30, 0.86], [0.82, 0.86]] },
+      "b": { "panel": "girth_strap", "path": [[0.08, 0.24], [0.34, 0.24]] },
+      "actions": 3,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
+    },
+    {
+      "id": "girth_right",
+      "group": "straps",
+      "kind": "seam",
+      "a": { "panel": "right_flap", "path": [[0.18, 0.86], [0.70, 0.86]] },
+      "b": { "panel": "girth_strap", "path": [[0.66, 0.24], [0.92, 0.24]] },
+      "actions": 3,
+      "pull": { "min": 0.15, "ideal": 0.20, "max": 0.27 }
+    },
+    {
+      "id": "hardware_lash",
+      "group": "hardware",
+      "kind": "hardware",
+      "a": { "panel": "girth_strap", "path": [[0.80, 0.76], [0.20, 0.76]] },
+      "b": { "panel": "iron_hardware", "path": [[0.84, 0.24], [0.16, 0.24]] },
+      "actions": 2,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     }
   ],
-  "quality_weights": {
-    "cutting": 0.3,
-    "assembly": 0.2,
-    "stitching": 0.5
-  },
+  "quality_weights": { "cutting": 0.3, "assembly": 0.2, "stitching": 0.5 },
   "presentation": "immersive_tanning:saddle_tree"
 }

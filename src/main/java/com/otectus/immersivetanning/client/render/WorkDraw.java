@@ -171,22 +171,54 @@ public final class WorkDraw {
         quad(pose, buffer, a.add(side), a.subtract(side), b.subtract(side), b.add(side), argb, light, uv);
     }
 
-    /** A polyline as ribbons. Dashed when {@code dash} > 0 (pixels on, pixels off). */
+    /** A polyline as ribbons. Dashed when {@code dash} > 0 (pixels on, pixels off), continuous phase across vertices. */
     public static void polyline(PoseStack pose, VertexConsumer buffer, List<Vec3> points, Vec3 up, double width, double dash,
                                 int argb, int light, float[] uv) {
+        if (points.size() < 2) return;
+        if (dash > 0) {
+            // Dash k covers arc [k * period, k * period + dash] of the whole line. Each segment visits only the dashes it
+            // overlaps, by index: no accumulated phase, so rounding can never stall the walk (it once froze the client).
+            double period = dash * 2.0;
+            double start = 0.0;
+            for (int i = 1; i < points.size(); i++) {
+                Vec3 a = points.get(i - 1);
+                Vec3 b = points.get(i);
+                double len = a.distanceTo(b);
+                if (!(len >= 1.0E-6) || !Double.isFinite(len)) continue;
+                double end = start + len;
+                long first = (long) Math.floor(start / period);
+                long last = Math.min(first + 4096, (long) Math.floor(end / period));
+                for (long k = first; k <= last; k++) {
+                    double s0 = Math.max(start, k * period);
+                    double s1 = Math.min(end, k * period + dash);
+                    if (s1 - s0 < 1.0E-6) continue;
+                    ribbon(pose, buffer, a.lerp(b, (s0 - start) / len), a.lerp(b, (s1 - start) / len), up, width, argb, light, uv);
+                }
+                start = end;
+            }
+            return;
+        }
+        Vec3 prevSide = null;
         for (int i = 1; i < points.size(); i++) {
             Vec3 a = points.get(i - 1);
             Vec3 b = points.get(i);
-            if (dash <= 0) {
-                ribbon(pose, buffer, a, b, up, width, argb, light, uv);
-                continue;
+            Vec3 dir = b.subtract(a);
+            if (dir.lengthSqr() < 1.0E-10) continue;
+            Vec3 side = dir.cross(up);
+            if (side.lengthSqr() < 1.0E-10) side = dir.cross(new Vec3(0, 0, 1));
+            side = side.normalize().scale(width / 2.0);
+            quad(pose, buffer, a.add(side), a.subtract(side), b.subtract(side), b.add(side), argb, light, uv);
+            if (prevSide != null) {
+                double dot = prevSide.dot(side) / (prevSide.length() * side.length());
+                if (dot > -0.999 && dot < 0.999) {
+                    double turn = prevSide.x * side.z - prevSide.z * side.x;
+                    Vec3 o1 = turn > 0 ? a.subtract(prevSide) : a.add(prevSide);
+                    Vec3 o2 = turn > 0 ? a.subtract(side) : a.add(side);
+                    if (turn > 0) quad(pose, buffer, a, o2, o1, o1, argb, light, uv);
+                    else quad(pose, buffer, a, o1, o2, o2, argb, light, uv);
+                }
             }
-            double len = a.distanceTo(b);
-            for (double t = 0; t < len; t += dash * 2) {
-                Vec3 s = a.lerp(b, t / len);
-                Vec3 e = a.lerp(b, Math.min(len, t + dash) / len);
-                ribbon(pose, buffer, s, e, up, width, argb, light, uv);
-            }
+            prevSide = side;
         }
     }
 

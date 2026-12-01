@@ -278,11 +278,6 @@ final class TanneryPlaythrough {
             LeatherworkersBenchBlockEntity bench = benchEntity();
             return bench != null && bench.job() == null && bench.hasOutput();
         }));
-        if (HostTour.ENABLED) {
-            // From the seam to the finished piece, and a moment later back to the mat: neither is the shot the view opened with.
-            out.add(new Step("the_view_draws_back_to_the_piece_in_one_glide", 60, () -> {}, () -> stepTicks > 20 && HostTour.straight("to_the_piece")));
-            out.add(new Step("the_view_comes_back_to_the_mat_in_one_glide", 100, HostTour::sample, () -> stepTicks > 60 && HostTour.straight("to_the_mat")));
-        }
         out.add(new Step("boots_collected_from_the_pad", 80, () -> {
             FocusDriver.click(at(BENCH), BenchGeometry.OUTPUT_PAD.getCenter());
             FocusDriver.key(GLFW.GLFW_KEY_ESCAPE);
@@ -427,12 +422,12 @@ final class TanneryPlaythrough {
         for (int c = 0; c < job.pattern().cuts().size(); c++) {
             float[] path = job.pattern().cutPath(c);
             List<Vec3> points = new ArrayList<>();
-            int n = 20;
+            int n = Math.max(20, (int) Math.ceil(StitchPattern.length(path) / 0.03F));
             for (int i = 0; i <= n; i++) {
                 float[] p = StitchPattern.pointAt(path, i / (float) n);
                 points.add(FocusDriver.plane(p[0], p[1]));
             }
-            FocusDriver.drag(at(BENCH), points, 6);
+            FocusDriver.drag(at(BENCH), points, 8);
         }
         FocusDriver.run(() -> ClientSmokeTest.shot(Minecraft.getInstance(), "smoketest_playthrough_cut"));
     }
@@ -464,7 +459,6 @@ final class TanneryPlaythrough {
         }
         float[] last = job.stitchFrame(job.stitchCount() - 1);
         FocusDriver.wait(4);
-        if (HostTour.ENABLED) FocusDriver.run(HostTour::sample);
         FocusDriver.click(at(BENCH), FocusDriver.plane(last[4] + 0.04F, last[5] + 0.04F).add(0, 0.25, 0));
     }
 

@@ -14,13 +14,11 @@ kills, takes framebuffer screenshots and quits.
 Usage:
   python3 tools/packtest/ultima_pack_test.py [--label NAME] [--without-mod] [--mod-jar PATH]
          [--early-window-control true|false] [--expect dragn,lycanites,alexsmobs,butchery,magic,bench,trades,iceandfire,knife]
-         [--extra-mod JAR ...] [--genetic-animals] [--diegesis] [--pack-mods PREFIX,PREFIX|none] [--timeout 900]
+         [--extra-mod JAR ...] [--genetic-animals] [--pack-mods PREFIX,PREFIX|none] [--timeout 900]
 Exit code 0 = PASS.
 
 --extra-mod adds a jar the pack does not have to the copy; --genetic-animals adds the pinned Genetic Animals release
-(build/compat/, from `gradlew geneticAnimalsJar`, hash-checked there) for the `geneticanimals` group. --diegesis takes the
-recommended Diegesis release (build/compat/, from `gradlew diegesisJar`) in place of the pack's own and has the agent check
-that it shows the working view (HostTour). --pack-mods keeps only the pack's jars whose file names start with one of the
+(build/compat/, from `gradlew geneticAnimalsJar`, hash-checked there) for the `geneticanimals` group. --pack-mods keeps only the pack's jars whose file names start with one of the
 prefixes (`none`: no pack jars), for a small isolated instance on the same Forge install, e.g. `--genetic-animals
 --pack-mods jei,butchery --expect geneticanimals`.
 """
@@ -45,7 +43,6 @@ COPY_SKIP = {'mods', 'saves', 'logs', 'crash-reports', 'screenshots', 'downloads
 MOJANG_RED = (239, 50, 61)
 # Installed builds of this mod are left out of the copy.
 OWN_JAR_PREFIXES = ('immersive-tanning', 'immersive_tanning')
-DIEGESIS_JAR_PREFIX = 'diegesis-'
 # The title screen: ModernFix's start-up line in the pack, the agent's own line in a --pack-mods instance without it.
 TITLE_MARKERS = ('seconds to start', 'SMOKETEST title screen reached')
 
@@ -209,8 +206,6 @@ def main():
                         help='another mod jar to add to the copy (repeatable)')
     parser.add_argument('--genetic-animals', action='store_true',
                         help='add the pinned Genetic Animals release from build/compat/')
-    parser.add_argument('--diegesis', action='store_true',
-                        help="add the recommended Diegesis release from build/compat/ in place of the pack's own; it must show the view")
     parser.add_argument('--pack-mods', help='only the pack jars starting with these comma-separated prefixes, or none')
     parser.add_argument('--observe-after-title', type=int, default=30,
                         help='seconds to keep watching after the title screen when no agent runs')
@@ -228,9 +223,6 @@ def main():
     if args.genetic_animals:
         extra_mods.append(pinned('Genetic Animals', f"genetic-animals-{versions['genetic_animals_version']}.jar",
                                  versions['genetic_animals_sha1'], 'geneticAnimalsJar'))
-    if args.diegesis:
-        extra_mods.append(pinned('Diegesis', f"diegesis-api-{versions['diegesis_modrinth_id']}.jar",
-                                 versions['diegesis_sha1'], 'diegesisJar'))
     for extra in extra_mods:
         if not extra.is_file():
             raise SystemExit(f'Missing extra mod {extra}')
@@ -241,13 +233,10 @@ def main():
     if work.exists():
         raise SystemExit(f'Refusing to reuse {work}')
     work.mkdir(parents=True)
-    linked = build_instance(work, mod_jar, agent_jar, args.early_window_control, extra_mods, pack_mods,
-                            (DIEGESIS_JAR_PREFIX,) if args.diegesis else ())
+    linked = build_instance(work, mod_jar, agent_jar, args.early_window_control, extra_mods, pack_mods)
     props = {}
     if agent_jar:
         props = {'immersive_tanning.smoketest.output': str(work), 'immersive_tanning.smoketest.expect': args.expect}
-        if args.diegesis:
-            props['immersive_tanning.smoketest.host'] = 'diegesis'
     cmd = launch_command(work, props)
     artifacts = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [mod_jar, agent_jar, *extra_mods] if p}
     (work / 'launch.json').write_text(json.dumps({'command': cmd, 'artifacts': artifacts, 'pack_jars': linked,
@@ -341,7 +330,7 @@ PASS_THROUGH_FRAMES = ('com.otectus.immersivetanning.leather.BindingLeather.lamb
                        # The agent, as a caller only (creating its world, other mods' data errors are logged from
                        # inside it: Butchery's Farmer's Delight recipes in a --pack-mods instance). Its own throws count.
                        'com.otectus.immersivetanning.smoketest.')
-# How the agent marks the failure it causes on purpose (HostTour: the library failing in the middle of a view).
+# How the agent marks an intentional test failure.
 EXPECTED_FAILURE = '(expected in this test)'
 
 

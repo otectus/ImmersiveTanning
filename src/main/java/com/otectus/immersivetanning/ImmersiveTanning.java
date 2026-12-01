@@ -2,7 +2,6 @@ package com.otectus.immersivetanning;
 
 import com.mojang.logging.LogUtils;
 import com.otectus.immersivetanning.client.ClientSetup;
-import com.otectus.immersivetanning.compat.diegesis.DiegesisSupport;
 import com.otectus.immersivetanning.config.ClientConfig;
 import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.network.ModNetwork;
@@ -47,7 +46,6 @@ public class ImmersiveTanning {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
 
-        DiegesisSupport.init();
         modBus.addListener(this::commonSetup);
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientSetup.init(modBus));
     }

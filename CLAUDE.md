@@ -21,18 +21,13 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
 - `... runGameTestServer -PgeneticAnimals` - the same with the pinned Genetic Animals release (`genetic_animals_version`,
   Modrinth maven, runtime only; world in `run-gametest-ga/`); its tests are generated only when it is loaded
 - `... geneticAnimalsJar` - copies that release to `build/compat/` after checking `genetic_animals_sha1`
-- Diegesis (`diegesis_*` in `gradle.properties`): compiled against the oldest supported release, and the recommended one is
-  loaded by every development run. `-PnoDiegesis` leaves it out, `-PdiegesisRuntime=<Modrinth version id>` takes another one
-  (with `-PunsupportedDiegesis` when the GameTests must see it left alone). `... diegesisJar` copies the recommended release
-  to `build/compat/` after checking `diegesis_sha1`
 - `... runClient -PsmokeTest` - loads the smoke-test agent (`src/smokeTest`): fresh flat world, stages every station
   state, tours each in the focused view with real input (`FocusTour`, `FocusDriver`), plays the tannery through
   (`TanneryPlaythrough`), saves `run/screenshots/smoketest_*.png`, writes `run/smoketest/smoketest-result.json`, quits.
-  Do not compile while it runs (it loads classes from `build/classes`). `HostTour` checks who shows the view and what that
-  may never change: Diegesis, or the built-in camera with `-PnoDiegesis` or `-PbuiltInHost`; `-PrealKeys` adds work done with
+  Do not compile while it runs (it loads classes from `build/classes`). `-PrealKeys` adds work done with
   the physical keyboard alone (X11, `tools/smoke_keys.py`)
 - `... runClient -PsmokeTest -PjoinServer=host:port` - the same agent joins a running server instead (`ServerJoinCheck`: rack
-  placed by command once opped, focus, strokes, leave) in `run-join/`; `-PjoinHost=built_in` when that server has no Diegesis
+  placed by command once opped, focus, strokes, leave) in `run-join/`
 - `... runClient -PsmokeTest -PhostLan=port` - the same agent opens its world to such a client and watches it work (`LanHost`)
 - `... build smokeTestJar`, then `python3 tools/packtest/ultima_pack_test.py --expect dragn,lycanites,alexsmobs,butchery,magic,bench,trades,iceandfire,knife`
   - runs the jar in an isolated copy of the Ultima CurseForge instance (the real instance is never modified; a game
@@ -63,20 +58,16 @@ recipe/     LeatherworkingRecipe + serializer (optional replaces), TanningData (
 loot/       HideDropModifier (global loot modifier), HideDrops (shared + LivingDropsEvent fallback, carcass kills), loot functions,
             DeathDrops (where each drop of one death came from; recorded by mixin/LivingEntityMixin and MobMixin)
 compat/     villager trades; jade (Jade discovers it by annotation); geneticanimals (Genetic Animals: death drops, tack,
-            trades, switches; its class hooks are mixin/compat/eanimod, added by mixin/TanningMixinPlugin only when installed);
-            diegesis (DiegesisSupport: whether the optional library can be used; HostedSessions: its stations, tickets, endings)
+            trades, switches; its class hooks are mixin/compat/eanimod, added by mixin/TanningMixinPlugin only when installed)
 block/ blockentity/ item/ registry/ network/ config/ command/ event/ util/ advancement/ mixin/
-client/     everything client-only: station/ (focus: camera, input, behaviours, HUD, pattern book; ViewHosts: who shows the
-            view), render/ (hands, props, hide texture), renderers, tooltips, packet handlers, JEI plugin (client/compat/jei),
-            Diegesis as a host (client/compat/diegesis)
+client/     everything client-only: station/ (focus: camera, input, behaviours, HUD, pattern book),
+            render/ (hands, props, hide texture), renderers, tooltips, packet handlers, JEI plugin (client/compat/jei)
 ```
 
 ## Conventions
 - `DeferredRegister` per registry in `registry/`; registration on the mod bus, gameplay on the Forge bus via `@Mod.EventBusSubscriber`.
 - Client code is reached only through `DistExecutor` (S2C packets, `ClientSetup` from the mod constructor).
 - Config: `ServerConfig` (SERVER, synced) and `ClientConfig` (CLIENT, presentation only). Read through their `get(...)` helpers.
-- Only `compat/diegesis/HostedSessions` and `client/compat/diegesis` name Diegesis types (public API only), reached through
-  `DiegesisSupport` and `LibraryView`. Every call into the library is guarded, and the built-in camera takes over when one fails.
 - Server is authoritative: clients send bounded intents only (`StationCommandPacket`: points, presses, releases,
   choices); `WorkCommandHandler` checks them and the station logic replays and scores them. Never add a packet that
   carries a score or an item.

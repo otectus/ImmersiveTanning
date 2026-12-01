@@ -2,451 +2,222 @@
   "schema_version": 1,
   "panels": [
     {
-      "id": "upper",
+      "id": "left_sole",
+      "group": "left_boot",
       "outline": [
-        [
-          0.06,
-          0.03
-        ],
-        [
-          0.49,
-          0.03
-        ],
-        [
-          0.5,
-          0.26
-        ],
-        [
-          0.53,
-          0.43
-        ],
-        [
-          0.6,
-          0.53
-        ],
-        [
-          0.79,
-          0.58
-        ],
-        [
-          0.92,
-          0.68
-        ],
-        [
-          0.98,
-          0.8
-        ],
-        [
-          0.98,
-          0.98
-        ],
-        [
-          0.03,
-          0.98
-        ],
-        [
-          0.02,
-          0.65
-        ],
-        [
-          0.04,
-          0.32
-        ]
+        [0.04, 0.45], [0.16, 0.14], [0.45, 0.08], [0.80, 0.12],
+        [0.96, 0.34], [0.96, 0.72], [0.78, 0.92], [0.46, 0.88],
+        [0.18, 0.92], [0.04, 0.72]
       ],
-      "size": [
-        0.38,
-        0.48
+      "size": [0.24, 0.11],
+      "layout": [0.26, 0.82],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "left_upper",
+      "group": "left_boot",
+      "depends_on": ["left_sole"],
+      "outline": [
+        [0.44, 0.06], [0.90, 0.06], [0.95, 0.48], [0.94, 0.96],
+        [0.06, 0.96], [0.06, 0.72], [0.22, 0.56], [0.42, 0.46]
       ],
-      "layout": [
-        0.28,
-        0.45
-      ],
+      "size": [0.24, 0.22],
+      "layout": [0.26, 0.57],
       "layout_rotation_deg": -15
     },
     {
-      "id": "sole",
+      "id": "left_cuff",
+      "group": "left_boot",
+      "depends_on": ["left_upper"],
       "outline": [
-        [
-          0.04,
-          0.5
-        ],
-        [
-          0.12,
-          0.15
-        ],
-        [
-          0.4,
-          0.04
-        ],
-        [
-          0.75,
-          0.06
-        ],
-        [
-          0.96,
-          0.3
-        ],
-        [
-          0.96,
-          0.7
-        ],
-        [
-          0.75,
-          0.94
-        ],
-        [
-          0.4,
-          0.96
-        ],
-        [
-          0.12,
-          0.85
-        ]
+        [0.08, 0.08], [0.92, 0.08], [0.88, 0.92], [0.12, 0.92]
       ],
-      "size": [
-        0.36,
-        0.15
+      "size": [0.16, 0.13],
+      "layout": [0.28, 0.27],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "right_sole",
+      "group": "right_boot",
+      "outline": [
+        [0.96, 0.45], [0.96, 0.72], [0.82, 0.92], [0.54, 0.88],
+        [0.22, 0.92], [0.04, 0.72], [0.04, 0.34], [0.20, 0.12],
+        [0.55, 0.08], [0.84, 0.14]
       ],
-      "layout": [
-        0.65,
-        0.78
+      "size": [0.24, 0.11],
+      "layout": [0.74, 0.82],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "right_upper",
+      "group": "right_boot",
+      "depends_on": ["right_sole"],
+      "outline": [
+        [0.10, 0.06], [0.56, 0.06], [0.58, 0.46], [0.78, 0.56],
+        [0.94, 0.72], [0.94, 0.96], [0.06, 0.96], [0.05, 0.48]
       ],
+      "size": [0.24, 0.22],
+      "layout": [0.74, 0.57],
       "layout_rotation_deg": 15
     },
     {
-      "id": "heel_counter",
+      "id": "right_cuff",
+      "group": "right_boot",
+      "depends_on": ["right_upper"],
       "outline": [
-        [
-          0.12,
-          0.08
-        ],
-        [
-          0.8,
-          0.05
-        ],
-        [
-          0.95,
-          0.3
-        ],
-        [
-          0.88,
-          0.88
-        ],
-        [
-          0.55,
-          0.98
-        ],
-        [
-          0.1,
-          0.88
-        ],
-        [
-          0.04,
-          0.4
-        ]
+        [0.08, 0.08], [0.92, 0.08], [0.88, 0.92], [0.12, 0.92]
       ],
-      "size": [
-        0.16,
-        0.24
-      ],
-      "layout": [
-        0.72,
-        0.35
-      ],
-      "layout_rotation_deg": 30
+      "size": [0.16, 0.13],
+      "layout": [0.72, 0.27],
+      "layout_rotation_deg": 0
     }
   ],
   "cuts": [
     {
-      "id": "cuff",
-      "panel": "upper",
+      "id": "left_sole_cut",
+      "panel": "left_sole",
       "path": [
-        [
-          0.06,
-          0.03
-        ],
-        [
-          0.49,
-          0.03
-        ],
-        [
-          0.5,
-          0.26
-        ]
+        [0.04, 0.45], [0.16, 0.14], [0.45, 0.08], [0.80, 0.12],
+        [0.96, 0.34], [0.96, 0.72], [0.78, 0.92], [0.46, 0.88],
+        [0.18, 0.92], [0.04, 0.72], [0.04, 0.45]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     },
     {
-      "id": "instep",
-      "panel": "upper",
+      "id": "left_upper_cut",
+      "panel": "left_upper",
       "path": [
-        [
-          0.53,
-          0.43
-        ],
-        [
-          0.6,
-          0.53
-        ],
-        [
-          0.79,
-          0.58
-        ],
-        [
-          0.92,
-          0.68
-        ],
-        [
-          0.98,
-          0.8
-        ]
+        [0.44, 0.06], [0.90, 0.06], [0.95, 0.48], [0.94, 0.96],
+        [0.06, 0.96], [0.06, 0.72], [0.22, 0.56], [0.42, 0.46],
+        [0.44, 0.06]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     },
     {
-      "id": "sole_toe",
-      "panel": "sole",
+      "id": "left_cuff_cut",
+      "panel": "left_cuff",
       "path": [
-        [
-          0.12,
-          0.15
-        ],
-        [
-          0.4,
-          0.04
-        ],
-        [
-          0.75,
-          0.06
-        ],
-        [
-          0.96,
-          0.3
-        ],
-        [
-          0.96,
-          0.7
-        ]
+        [0.08, 0.08], [0.92, 0.08], [0.88, 0.92], [0.12, 0.92], [0.08, 0.08]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     },
     {
-      "id": "sole_heel",
-      "panel": "sole",
+      "id": "right_sole_cut",
+      "panel": "right_sole",
       "path": [
-        [
-          0.75,
-          0.94
-        ],
-        [
-          0.4,
-          0.96
-        ],
-        [
-          0.12,
-          0.85
-        ],
-        [
-          0.04,
-          0.5
-        ],
-        [
-          0.12,
-          0.15
-        ]
+        [0.96, 0.45], [0.96, 0.72], [0.82, 0.92], [0.54, 0.88],
+        [0.22, 0.92], [0.04, 0.72], [0.04, 0.34], [0.20, 0.12],
+        [0.55, 0.08], [0.84, 0.14], [0.96, 0.45]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
     },
     {
-      "id": "counter_curve",
-      "panel": "heel_counter",
+      "id": "right_upper_cut",
+      "panel": "right_upper",
       "path": [
-        [
-          0.12,
-          0.08
-        ],
-        [
-          0.8,
-          0.05
-        ],
-        [
-          0.95,
-          0.3
-        ],
-        [
-          0.88,
-          0.88
-        ],
-        [
-          0.55,
-          0.98
-        ]
+        [0.10, 0.06], [0.56, 0.06], [0.58, 0.46], [0.78, 0.56],
+        [0.94, 0.72], [0.94, 0.96], [0.06, 0.96], [0.05, 0.48],
+        [0.10, 0.06]
       ],
-      "tolerance": 0.035
+      "tolerance": 0.045
+    },
+    {
+      "id": "right_cuff_cut",
+      "panel": "right_cuff",
+      "path": [
+        [0.08, 0.08], [0.92, 0.08], [0.88, 0.92], [0.12, 0.92], [0.08, 0.08]
+      ],
+      "tolerance": 0.045
     }
   ],
   "assembly": [
     {
-      "panel": "upper",
-      "anchor": "upper_form",
-      "target": [
-        0.46,
-        0.48
-      ],
+      "panel": "left_sole",
+      "anchor": "left_boot_last",
+      "target": [0.28, 0.78],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
-      "panel": "sole",
-      "anchor": "sole_form",
-      "target": [
-        0.46,
-        0.8
-      ],
+      "panel": "left_upper",
+      "anchor": "left_boot_last",
+      "target": [0.28, 0.60],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     },
     {
-      "panel": "heel_counter",
-      "anchor": "heel_counter_form",
-      "target": [
-        0.34,
-        0.45
-      ],
+      "panel": "left_cuff",
+      "anchor": "left_boot_last",
+      "target": [0.32, 0.40],
       "rotation_deg": 0,
-      "position_tolerance": 0.045,
-      "rotation_tolerance_deg": 9
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "right_sole",
+      "anchor": "right_boot_last",
+      "target": [0.72, 0.78],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "right_upper",
+      "anchor": "right_boot_last",
+      "target": [0.72, 0.60],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "right_cuff",
+      "anchor": "right_boot_last",
+      "target": [0.68, 0.40],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
     }
   ],
   "joins": [
     {
-      "id": "welt",
-      "a": {
-        "panel": "upper",
-        "path": [
-          [
-            0.15,
-            0.94
-          ],
-          [
-            0.5,
-            0.94
-          ],
-          [
-            0.86,
-            0.94
-          ]
-        ]
-      },
-      "b": {
-        "panel": "sole",
-        "path": [
-          [
-            0.13,
-            0.16
-          ],
-          [
-            0.5,
-            0.1
-          ],
-          [
-            0.84,
-            0.22
-          ]
-        ]
-      },
-      "actions": 5,
-      "pull": {
-        "min": 0.195,
-        "ideal": 0.24,
-        "max": 0.295
-      }
+      "id": "left_welt",
+      "group": "left_boot",
+      "kind": "seam",
+      "a": { "panel": "left_upper", "path": [[0.86, 0.90], [0.14, 0.90]] },
+      "b": { "panel": "left_sole", "path": [[0.86, 0.18], [0.14, 0.18]] },
+      "actions": 3,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
-      "id": "heel_counter",
-      "a": {
-        "panel": "upper",
-        "path": [
-          [
-            0.09,
-            0.21
-          ],
-          [
-            0.09,
-            0.44
-          ],
-          [
-            0.12,
-            0.65
-          ]
-        ]
-      },
-      "b": {
-        "panel": "heel_counter",
-        "path": [
-          [
-            0.46,
-            0.1
-          ],
-          [
-            0.46,
-            0.56
-          ],
-          [
-            0.53,
-            0.91
-          ]
-        ]
-      },
+      "id": "left_shaft",
+      "group": "left_boot",
+      "kind": "seam",
+      "a": { "panel": "left_cuff", "path": [[0.20, 0.86], [0.80, 0.86]] },
+      "b": { "panel": "left_upper", "path": [[0.48, 0.12], [0.86, 0.12]] },
       "actions": 3,
-      "pull": {
-        "min": 0.155,
-        "ideal": 0.2,
-        "max": 0.255
-      }
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     },
     {
-      "id": "cuff_binding",
-      "a": {
-        "panel": "upper",
-        "path": [
-          [
-            0.12,
-            0.08
-          ],
-          [
-            0.43,
-            0.08
-          ]
-        ]
-      },
-      "b": {
-        "panel": "upper",
-        "path": [
-          [
-            0.12,
-            0.15
-          ],
-          [
-            0.43,
-            0.15
-          ]
-        ]
-      },
+      "id": "right_welt",
+      "group": "right_boot",
+      "kind": "seam",
+      "a": { "panel": "right_upper", "path": [[0.86, 0.90], [0.14, 0.90]] },
+      "b": { "panel": "right_sole", "path": [[0.86, 0.18], [0.14, 0.18]] },
       "actions": 3,
-      "pull": {
-        "min": 0.135,
-        "ideal": 0.18,
-        "max": 0.235
-      }
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
+    },
+    {
+      "id": "right_shaft",
+      "group": "right_boot",
+      "kind": "seam",
+      "a": { "panel": "right_cuff", "path": [[0.20, 0.86], [0.80, 0.86]] },
+      "b": { "panel": "right_upper", "path": [[0.14, 0.12], [0.52, 0.12]] },
+      "actions": 3,
+      "pull": { "min": 0.16, "ideal": 0.21, "max": 0.28 }
     }
   ],
-  "quality_weights": {
-    "cutting": 0.3,
-    "assembly": 0.2,
-    "stitching": 0.5
-  },
+  "quality_weights": { "cutting": 0.3, "assembly": 0.2, "stitching": 0.5 },
   "presentation": "immersive_tanning:boot_last"
 }

@@ -116,6 +116,52 @@ public record StitchPattern(ResourceLocation id, List<float[]> panels, List<floa
         return 0F;
     }
 
+    /** Sub-polyline between arc-length bounds {@code startS} and {@code endS} (clamped to {@code [0, length(path)]}). */
+    public static float[] subPath(float[] path, float startS, float endS) {
+        if (path.length < 4) return new float[0];
+        float total = length(path);
+        float a = Mth.clamp(startS, 0F, total);
+        float b = Mth.clamp(endS, 0F, total);
+        if (b <= a + 1.0E-5F) return new float[0];
+        List<Float> coords = new ArrayList<>();
+        float arc = 0F;
+        boolean started = false;
+        for (int i = 2; i + 1 < path.length; i += 2) {
+            float x0 = path[i - 2], y0 = path[i - 1];
+            float x1 = path[i], y1 = path[i + 1];
+            float seg = Mth.sqrt(sq(x1 - x0) + sq(y1 - y0));
+            float segEnd = arc + seg;
+            if (seg <= 1.0E-6F || segEnd < a - 1.0E-6F || arc > b + 1.0E-6F) {
+                arc = segEnd;
+                continue;
+            }
+            if (!started) {
+                float t0 = Mth.clamp((a - arc) / seg, 0F, 1F);
+                appendPoint(coords, Mth.lerp(t0, x0, x1), Mth.lerp(t0, y0, y1));
+                started = true;
+            }
+            if (segEnd <= b + 1.0E-6F) {
+                appendPoint(coords, x1, y1);
+            } else {
+                float t1 = Mth.clamp((b - arc) / seg, 0F, 1F);
+                appendPoint(coords, Mth.lerp(t1, x0, x1), Mth.lerp(t1, y0, y1));
+                break;
+            }
+            arc = segEnd;
+        }
+        if (coords.size() < 4) return new float[0];
+        float[] out = new float[coords.size()];
+        for (int i = 0; i < coords.size(); i++) out[i] = coords.get(i);
+        return out;
+    }
+
+    private static void appendPoint(List<Float> coords, float x, float y) {
+        int n = coords.size();
+        if (n >= 2 && Math.abs(coords.get(n - 2) - x) < 1.0E-5F && Math.abs(coords.get(n - 1) - y) < 1.0E-5F) return;
+        coords.add(x);
+        coords.add(y);
+    }
+
     private static float sq(float v) {
         return v * v;
     }

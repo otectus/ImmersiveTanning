@@ -146,7 +146,6 @@ public final class StationShots implements ResourceManagerReloadListener {
             }
         }
         shots = loaded;
-        ViewHosts.shotsReloaded();
     }
 
     private static Vec3 vec(JsonArray a) {

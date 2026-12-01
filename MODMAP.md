@@ -29,14 +29,12 @@ com.otectus.immersivetanning.block                   4 files
 com.otectus.immersivetanning.blockentity             4 files
 com.otectus.immersivetanning.client                  5 files
 com.otectus.immersivetanning.client.compat           1 file
-com.otectus.immersivetanning.client.compat.diegesis  2 files
 com.otectus.immersivetanning.client.compat.jei       4 files
 com.otectus.immersivetanning.client.render           3 files
 com.otectus.immersivetanning.client.renderer         4 files
 com.otectus.immersivetanning.client.screen           2 files
-com.otectus.immersivetanning.client.station          20 files
+com.otectus.immersivetanning.client.station          18 files
 com.otectus.immersivetanning.command                 1 file
-com.otectus.immersivetanning.compat.diegesis         3 files
 com.otectus.immersivetanning.compat.geneticanimals   6 files
 com.otectus.immersivetanning.compat.jade             1 file
 com.otectus.immersivetanning.compat.villager         1 file
@@ -201,9 +199,9 @@ The generator above cannot see items registered in loops in `ModItems`:
 
 ## Current focus
 
-1.4.0: Diegesis (`diegesis`, 1.0.0-beta.15 to beta.19.3) as an optional host of the cinematic view at the stations
-(`docs/compat/diegesis.md`): `compat/diegesis` (sessions and tickets on the server), `client/station/ViewHosts` and
-`LibraryView` (who shows the view), `client/compat/diegesis` (the library's half). Before that, 1.3.0: hands-on stations
+1.4.0: Standalone native Forge stations (zero external station-UI dependencies) and overhauled Leatherworker's Bench assembly and
+stitching blueprints (twin-boot assembly, multi-panel armor, saddle iron hardware, layered horse armor, guided snap
+alignment, directional pull cues, and compact step progress header). Before that, 1.3.0: hands-on stations
 (`docs/hands-on-stations.md`). Fleshing, finishing and leatherworking happen in the world at the stations, through a native
 focus backend (`client/station/*`, `mixin/client/CameraMixin`), with persistent work on the block entities (`work/*`, `station/*`), bounded work commands (protocol 3) and data-driven work patterns. Also in
 1.3.0: Genetic Animals (`eanimod`, verified against 0.11.12; guide `docs/compat/genetic-animals.md`, inventory
@@ -238,20 +236,8 @@ of the prototype metrics in the brief (fleshing time 6-12 s after three attempts
   advancement use the final workmanship). These are the only events this mod posts. `ILeatherworkRecipeGate` is asked
   when the pattern book is built, authoritatively in `prepare` before the ledger takes anything, and again in `tie`.
   `ITanningAssistSource` multiplies the challenge allowance in `RackStationLogic.allowedMs` only.
-- 1.4.0 view hosts: the native backend owns input, work, every mode and every glide; Diegesis, where it is supported on
-  both sides, holds the cinematic shot in between (`ViewHosts`: BUILT_IN, WAITING, JOINING, LIBRARY). Its camera joins
-  unseen at the shot the built-in one stands at (its shortest flight; `CameraMixin` at priority 2100, after Diegesis's
-  2000) and is left the same way, because it holds back uses of other station blocks until it is home, its flights always
-  take time and bow, and a glance from a glance goes by way of the scene's own shot. Sessions: shared server stations with an empty schema, an open condition that is false but for a single-use ticket
-  (player, station, lease, 100 ticks) issued by `WorkAction.PRESENT`; the lease ends its session and the session its view.
-  The client posts only Forge's block-use event, so no use is sent twice. `PRESENT` is the last action: protocol 3 stays.
-  Optional on purpose, with no loader range; `DiegesisSupport` checks the range in `modproperties` and leaves anything
-  else alone. Any failure turns it off for the game and the built-in camera goes on.
-- 1.4.0 audit of Diegesis beta.13 to beta.19.3 (used, kept on, kept off, nothing to apply to, and why):
-  `docs/compat/diegesis.md`. Walls are never hidden and world particles never cleared (they are the work's own).
-- 1.3.0 focus backend: native Forge, not Diegesis (no stationary or reduced-motion path in its public API, node-based
-  rather than surface work, 13 client mixins, a CurseForge-only beta); reasons, and what 1.4.0 supersedes of them, in
-  `docs/hands-on-stations.md`. Work state (saved, server), leases (transient) and presentation (client) are separate;
+- 1.3.0 focus backend: native Forge (`StationFocus`, `FocusScreen`, `StationShots`, `CameraMixin`, `GameRendererMixin`).
+  Work state (saved, server), leases (transient) and presentation (client) are separate;
   clients send only `StationCommandPacket` intents (at most 6 ints and 48 12-bit points, BEGIN/END/STACK/CANCEL), checked
   for reach, sight, tool, rate (24/s, burst 36, releases exempt) and path budget, then replayed. A release may arrive
   without new points and lets go where the tool was (`Gesture.end` also always sends one).

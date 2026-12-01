@@ -2,7 +2,6 @@ package com.otectus.immersivetanning.smoketest;
 
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.client.station.StationFocus;
-import com.otectus.immersivetanning.client.station.ViewHosts;
 import com.otectus.immersivetanning.minigame.FleshingSurface;
 import com.otectus.immersivetanning.registry.ModItems;
 import net.minecraft.client.Minecraft;
@@ -25,12 +24,9 @@ import java.util.Map;
 /**
  * The client half of the server checks ({@code -PjoinServer=host:port}): joins a running server (a dedicated one, or the
  * world a {@link LanHost} has opened), and once it is an operator there places a rack by command, leans in with a raw hide,
- * scrapes through the focus screen and leaves, so the station packets cross a real connection both ways. The view must be
- * shown by whom this run says ({@code -PjoinHost}, by default as in any other run): Diegesis only where both sides have it.
+ * scrapes through the focus screen and leaves, so the station packets cross a real connection both ways.
  */
 final class ServerJoinCheck {
-    /** Whether Diegesis must show the view on that server. */
-    private static final boolean LIBRARY = "diegesis".equals(System.getProperty("immersive_tanning.smoketest.join.host"));
     private static int phase;
     private static int ticks;
     private static BlockPos rack;
@@ -82,14 +78,12 @@ final class ServerJoinCheck {
                 }
             }
             case 3 -> {
-                if (ticks > 40 && settled(rack, LIBRARY)) {
+                if (ticks > 40 && settled(rack)) {
                     checks.put("join_view_shown_as_expected", true);
-                    checks.put("join_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback());
                     stroke(0.5F);
                     next();
                 } else if (ticks > 200) {
                     checks.put("join_view_shown_as_expected", false);
-                    checks.put("join_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback());
                     return true;
                 }
             }
@@ -105,7 +99,7 @@ final class ServerJoinCheck {
             }
             case 6 -> {
                 if (scraped(checks, "join_second_stroke_scrapes_too")) {
-                    checks.put("join_view_still_shown_as_expected", settled(rack, LIBRARY));
+                    checks.put("join_view_still_shown_as_expected", settled(rack));
                     FocusDriver.wait(mc.level.players().size() > 1 ? 160 : 10);
                     FocusDriver.key(GLFW.GLFW_KEY_ESCAPE);
                     next();
@@ -127,10 +121,9 @@ final class ServerJoinCheck {
         return false;
     }
 
-    /** Whether a view is shown by whom it must be, and has come to rest: Diegesis, or the built-in camera for good. */
-    static boolean settled(BlockPos pos, boolean library) {
-        if (!FocusDriver.focusedAt(pos)) return false;
-        return library ? ViewHosts.libraryShows(pos) : ViewHosts.presenter() == ViewHosts.Presenter.BUILT_IN;
+    /** Whether the focused view is open at {@code pos}. */
+    static boolean settled(BlockPos pos) {
+        return FocusDriver.focusedAt(pos);
     }
 
     private static void stroke(float v) {

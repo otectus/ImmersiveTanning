@@ -132,6 +132,11 @@ public abstract class StationBehavior {
         return false;
     }
 
+    /** The x left of which the HUD holds a panel down the screen's side (notices keep right of it); 0 when none. */
+    public int hudLeftEdge() {
+        return 0;
+    }
+
     /** Whether the HUD covers this point (the pointer is then not on the work). */
     public boolean hudCovers(double mouseX, double mouseY) {
         return false;
@@ -161,7 +166,8 @@ public abstract class StationBehavior {
     /** The nearest enabled target the ray passes through (larger targets with the accessibility option). */
     @Nullable
     protected Target pick(PointerRay.Local ray) {
-        double grow = ClientConfig.get(ClientConfig.LARGE_TARGETS) || StationFocus.stationary() ? 0.9 : 0.0;
+        double grow = ClientConfig.get(ClientConfig.LARGE_TARGETS) || ClientConfig.get(ClientConfig.LARGE_MINIGAME_MARKERS)
+                || StationFocus.stationary() ? 0.9 : 0.0;
         Target best = null;
         double bestT = Double.MAX_VALUE;
         for (Target t : targets()) {

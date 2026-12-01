@@ -13,10 +13,7 @@ public enum WorkAction {
     VAT_POUR, VAT_ADD, VAT_LOWER, VAT_LIFT, VAT_TAKE_BACK, VAT_SWEEP, VAT_DRAIN,
     // bench
     BENCH_OFFERS, BENCH_PREPARE, BENCH_CANCEL, BENCH_CUT, BENCH_PLACE, BENCH_STITCH, BENCH_LOOSEN, BENCH_TIE,
-    BENCH_COLLECT, BENCH_TAKE_WORKPIECE, BENCH_RECOVER, BENCH_REPAIR, BENCH_MOUNT_WORKPIECE, BENCH_AGAIN,
-    // lease (1.4): who shows the view, 1 asking for a Diegesis session, 0 for the built-in camera. Last, so that the ids of
-    // the others stay: an older server drops it unread and the built-in camera shows the view
-    PRESENT;
+    BENCH_COLLECT, BENCH_TAKE_WORKPIECE, BENCH_RECOVER, BENCH_REPAIR, BENCH_MOUNT_WORKPIECE, BENCH_AGAIN;
 
     public static final int BEGIN = 1;
     public static final int END = 2;

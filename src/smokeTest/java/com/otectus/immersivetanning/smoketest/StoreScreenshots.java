@@ -407,8 +407,9 @@ public final class StoreScreenshots {
         for (int c = 0; c < job.pattern().cuts().size(); c++) {
             float[] path = job.pattern().cutPath(c);
             List<Vec3> points = new ArrayList<>();
-            for (int i = 0; i <= 20; i++) {
-                float[] p = StitchPattern.pointAt(path, i / 20F);
+            int n = Math.max(20, (int) Math.ceil(StitchPattern.length(path) / 0.03F));
+            for (int i = 0; i <= n; i++) {
+                float[] p = StitchPattern.pointAt(path, i / (float) n);
                 points.add(FocusDriver.plane(p[0], p[1]));
             }
             FocusDriver.drag(bench, points, 8, c == 1 ? () -> shot(mc, "cutting") : null);

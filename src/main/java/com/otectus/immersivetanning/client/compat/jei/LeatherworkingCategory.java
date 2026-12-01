@@ -132,20 +132,28 @@ public class LeatherworkingCategory implements IRecipeCategory<LeatherworkingRec
         arrow.draw(g, PROCESS_X + 20, PROCESS_Y);
         Font font = Minecraft.getInstance().font;
         // The physical work of the piece: its representative cuts, the panels seated, the stitches drawn.
-        Component work = Component.translatable("jei.immersive_tanning.work", recipe.patternCuts(), recipe.patternPanels(), recipe.patternStitches());
-        if (recipe.isAuto()) work = work.copy().append(Component.translatable("jei.immersive_tanning.auto"));
-        g.drawString(font, VanillaGui.clipped(font, work, WIDTH), 0, 45, VanillaGui.LABEL, false);
+        g.drawString(font, VanillaGui.clipped(font, workLine(recipe), WIDTH), 0, 45, VanillaGui.LABEL, false);
         g.drawString(font, VanillaGui.clipped(font, Component.translatable("jei.immersive_tanning.stitch_note"), WIDTH), 0, 56, VanillaGui.LABEL_DIM, false);
         if (BenchTransfer.available()) {
-            boolean hover = mouseX >= PREPARE_X && mouseX < WIDTH && mouseY >= 0 && mouseY < 12;
+            int x = prepareX();
+            boolean hover = mouseX >= x && mouseX < WIDTH && mouseY >= 0 && mouseY < 12;
             Component label = Component.translatable("jei.immersive_tanning.prepare");
-            int w = font.width(label) + 6;
-            g.fill(WIDTH - w, 0, WIDTH, 11, hover ? 0xFF6A5030 : 0xFF4A3420);
-            g.drawString(font, label, WIDTH - w + 3, 2, 0xFFFFF0D0, false);
+            VanillaGui.row(g, x, 0, WIDTH - x, 12, true, hover);
+            String text = VanillaGui.clipped(font, label, WIDTH - x - 6);
+            g.drawString(font, text, x + (WIDTH - x - font.width(text)) / 2, 2, 0xFFFFFFFF, true);
         }
     }
 
-    private static final int PREPARE_X = WIDTH - 60;
+    private static Component workLine(LeatherworkingRecipe recipe) {
+        Component work = Component.translatable("jei.immersive_tanning.work", recipe.patternCuts(), recipe.patternPanels(), recipe.patternStitches());
+        return recipe.isAuto() ? work.copy().append(Component.translatable("jei.immersive_tanning.auto")) : work;
+    }
+
+    /** Where the "Prepare at bench" button starts: its label's width, at most half the category. */
+    private static int prepareX() {
+        int w = Minecraft.getInstance().font.width(Component.translatable("jei.immersive_tanning.prepare")) + 8;
+        return WIDTH - Math.min(WIDTH / 2, w);
+    }
 
     /** "Prepare at the bench": the pattern is laid out at the bench the player is working, checked again by the server. */
     @Override
@@ -153,7 +161,8 @@ public class LeatherworkingCategory implements IRecipeCategory<LeatherworkingRec
         builder.addGuiEventListener(new mezz.jei.api.gui.inputs.IJeiGuiEventListener() {
             @Override
             public net.minecraft.client.gui.navigation.ScreenRectangle getArea() {
-                return new net.minecraft.client.gui.navigation.ScreenRectangle(PREPARE_X, 0, WIDTH - PREPARE_X, 12);
+                int x = prepareX();
+                return new net.minecraft.client.gui.navigation.ScreenRectangle(x, 0, WIDTH - x, 12);
             }
 
             @Override
@@ -168,6 +177,11 @@ public class LeatherworkingCategory implements IRecipeCategory<LeatherworkingRec
         if (mouseX >= PROCESS_X && mouseX < PROCESS_X + 16 && mouseY >= PROCESS_Y && mouseY < PROCESS_Y + 16) {
             return List.of(new ItemStack(ModItems.LEATHERWORKERS_BENCH.get()).getHoverName());
         }
+        // The two lines under the recipe are cut to the category's width; the pointer on one shows it whole.
+        Font font = Minecraft.getInstance().font;
+        Component line = mouseY >= 44 && mouseY < 54 ? workLine(recipe)
+                : mouseY >= 55 && mouseY < 65 ? Component.translatable("jei.immersive_tanning.stitch_note") : null;
+        if (line != null && mouseX >= 0 && mouseX < WIDTH && VanillaGui.isClipped(font, line, WIDTH)) return List.of(line);
         return List.of();
     }
 }

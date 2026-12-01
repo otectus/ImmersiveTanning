@@ -389,12 +389,15 @@ public final class FocusScreen extends Screen {
             ItemStack s = inv.items.get(i);
             if (!s.isEmpty() && b.drawerTakes(s)) slots.add(i);
         }
-        int w = Math.max(1, slots.size()) * 20 + 8;
+        Component empty = Component.translatable("hint.immersive_tanning.drawer_empty");
+        // Empty, the panel is as wide as its message (never wider than the screen, the message cut to fit).
+        int w = slots.isEmpty() ? Math.min(width - 12, font.width(empty) + 16) : slots.size() * 20 + 8;
         int x = (width - w) / 2;
         int y = height - 64;
         VanillaGui.panel(g, x, y, w, 30);
         if (slots.isEmpty()) {
-            VanillaGui.centered(g, font, Component.translatable("hint.immersive_tanning.drawer_empty"), width / 2, y + 11, VanillaGui.LABEL);
+            int textW = Math.min(w - 16, font.width(empty));
+            Hud.label(g, font, empty, x + (w - textW) / 2, y + 11, w - 16, VanillaGui.LABEL, false);
             return;
         }
         for (int i = 0; i < slots.size(); i++) {

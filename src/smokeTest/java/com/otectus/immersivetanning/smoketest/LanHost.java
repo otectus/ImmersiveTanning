@@ -3,7 +3,6 @@ package com.otectus.immersivetanning.smoketest;
 import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.client.station.StationFocus;
-import com.otectus.immersivetanning.client.station.ViewHosts;
 import com.otectus.immersivetanning.work.StationLease;
 import com.otectus.immersivetanning.work.StationLeases;
 import net.minecraft.client.Minecraft;
@@ -25,8 +24,7 @@ import java.util.UUID;
 /**
  * The host's half of the two-client check ({@code -PhostLan=port}): opens its fresh world to a second client
  * ({@link ServerJoinCheck}), waits for it to lean in at a rack, leans in beside it as the watcher, sees its stroke arrive
- * and leaves before it. Either game may be without Diegesis, or have another release of it: each says who must show its own
- * view.
+ * and leaves before it.
  */
 final class LanHost {
     /** The port the world is opened on, or null in every other run. */
@@ -85,16 +83,15 @@ final class LanHost {
                             new BlockHitResult(Vec3.atCenterOf(rack).add(0, 0.5, 0), Direction.UP, rack, false));
                 }
                 StationFocus.Session s = StationFocus.session();
-                if (ticks > 60 && s != null && FocusDriver.focusedAt(rack) && !s.operator && ServerJoinCheck.settled(rack, HostTour.LIBRARY)) {
+                if (ticks > 60 && s != null && FocusDriver.focusedAt(rack) && !s.operator && ServerJoinCheck.settled(rack)) {
                     checks.put("lan_watching_the_guest", true);
-                    checks.put("lan_watcher_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback());
                     checks.put("lan_sessions", sessions);
                     coverageBefore = coverage(mc);
                     ClientSmokeTest.shot(mc, "smoketest_lan_watching");
                     next();
                 } else if (ticks > 240) {
                     checks.put("lan_watching_the_guest", false);
-                    checks.put("lan_watcher_shown_by", ViewHosts.presenter() + ", " + ViewHosts.fallback() + ", operator " + (s == null ? "-" : s.operator));
+                    checks.put("lan_watcher_shown_by", "operator " + (s == null ? "-" : s.operator));
                     return true;
                 }
             }
@@ -151,8 +148,7 @@ final class LanHost {
     }
 
     private static String session(@Nullable ServerPlayer player, @Nullable StationLease lease) {
-        boolean open = player != null && net.minecraftforge.fml.ModList.get().isLoaded("diegesis") && HostProbe.inSession(player, rack);
-        return "hosted " + (lease != null && lease.hosted()) + ", in a session " + open;
+        return "lease " + (lease != null ? lease.role : "none");
     }
 
     private static float coverage(Minecraft mc) {

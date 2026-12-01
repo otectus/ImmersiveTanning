@@ -94,6 +94,7 @@ public final class LeatherworkJob {
 
     // transient cut stroke state
     private boolean cutting;
+    private int strokeCut = -1;
     private float lastX;
     private float lastY;
 
@@ -226,7 +227,8 @@ public final class LeatherworkJob {
     /**
      * One batch of blade samples on the work plane (already bounded and trimmed by the handler). The blade only
      * advances its cut along the path, near the line and from where the cut stopped; it may lift and resume. Blade
-     * work off the line near it is a rough edge.
+     * work off the line near it is a rough edge. Each stroke commits to at most one active cut so follow-through never
+     * leaks into the next cut.
      */
     public Outcome cut(boolean begins, boolean ends, float[] xs, float[] ys, float toleranceScale) {
         if (stage != Stage.RESERVED && stage != Stage.CUTTING) return Outcome.WRONG_STAGE;
@@ -236,52 +238,108 @@ public final class LeatherworkJob {
             float y = ys[i];
             if (i == 0 && begins) {
                 cutting = true;
+                strokeCut = activeCut();
                 lastX = x;
                 lastY = y;
                 continue;
             }
             if (!cutting) break;
-            int c = activeCut();
-            if (c < 0) break;
+            if (strokeCut < 0) strokeCut = activeCut();
+            int c = strokeCut;
+            if (c < 0 || c >= frontier.length || cutDone(c)) break;
             float[] path = pattern.cutPath(c);
             float length = StitchPattern.length(path);
             float tol = pattern.cuts().get(c).tolerance() * toleranceScale;
             float seg = Mth.sqrt((x - lastX) * (x - lastX) + (y - lastY) * (y - lastY));
-            float[] proj = project(path, x, y);
-            float s = proj[0];
-            float d = proj[1];
-            if (d <= tol) {
-                if (s > frontier[c] && s <= frontier[c] + tol * 2.5F && project(path, lastX, lastY)[0] >= frontier[c] - tol * 1.5F) {
-                    float advance = s - frontier[c];
-                    frontier[c] = s;
-                    errSum[c] += (d / tol) * advance;
-                    errWeight[c] += advance;
+            float[] step = advanceCutStep(path, length, tol, frontier[c], lastX, lastY, x, y);
+            if (step != null) {
+                float next = step[0];
+                float d = step[1];
+                float advance = next - frontier[c];
+                frontier[c] = next;
+                errSum[c] += (d / tol) * advance;
+                errWeight[c] += advance;
+                if (stage == Stage.RESERVED) stage = Stage.CUTTING;
+                changed = true;
+            } else if (seg > 0F) {
+                float globalD = project(path, x, y)[1];
+                if (globalD > tol && globalD <= tol * 4F) {
+                    stray[c] += seg;
+                    if (strayMarks.size() < MAX_STRAY_MARKS
+                            && (strayMarks.isEmpty() || dist(strayMarks.get(strayMarks.size() - 1), x, y) > 0.03F)) {
+                        strayMarks.add(new float[]{x, y});
+                    }
                     if (stage == Stage.RESERVED) stage = Stage.CUTTING;
                     changed = true;
                 }
-            } else if (d <= tol * 4F && seg > 0F) {
-                stray[c] += seg;
-                if (strayMarks.size() < MAX_STRAY_MARKS
-                        && (strayMarks.isEmpty() || dist(strayMarks.get(strayMarks.size() - 1), x, y) > 0.03F)) {
-                    strayMarks.add(new float[]{x, y});
-                }
-                if (stage == Stage.RESERVED) stage = Stage.CUTTING;
-                changed = true;
-            }
-            if (frontier[c] >= length - tol * 0.35F) {
-                frontier[c] = length;
-                changed = true;
             }
             lastX = x;
             lastY = y;
         }
-        if (ends) cutting = false;
+        if (ends) {
+            cutting = false;
+            strokeCut = -1;
+        }
         if (activeCut() < 0 && (stage == Stage.CUTTING || stage == Stage.RESERVED)) {
             stage = Stage.ASSEMBLY;
             changed = true;
         }
         if (changed) revision++;
         return changed ? Outcome.ACCEPTED : Outcome.IGNORED;
+    }
+
+    /**
+     * Evaluates one sample step along a cut path near {@code currentFrontier}. Returns {@code {nextFrontier, distance}}
+     * when the blade advances cleanly from {@code (lastX, lastY)} to {@code (x, y)}, or {@code null} otherwise.
+     */
+    @Nullable
+    public static float[] advanceCutStep(float[] path, float length, float tol, float currentFrontier,
+                                         float lastX, float lastY, float x, float y) {
+        if (length <= 0F || tol <= 0F || currentFrontier >= length - 1.0E-4F) return null;
+        float maxStep = Math.max(Math.min(length, tol * 1.2F), Math.min(tol * 2.5F, length * 0.42F));
+        float minS = Math.max(0F, currentFrontier - tol * 1.5F);
+        float maxS = Math.min(length, currentFrontier + maxStep);
+        float[] proj = projectWindow(path, x, y, minS, maxS);
+        float s = proj[0];
+        float d = proj[1];
+        if (d > tol || s <= currentFrontier) return null;
+        float[] prev = projectWindow(path, lastX, lastY, Math.max(0F, currentFrontier - tol * 2.0F), maxS);
+        if (prev[1] > tol * 2.0F || prev[0] < currentFrontier - tol * 1.5F) return null;
+        float next = s >= length - tol * 0.35F ? length : s;
+        return new float[]{next, d};
+    }
+
+    /** Arc position along a polyline within {@code [minS, maxS]} of the nearest point and its distance: {s, d}. */
+    public static float[] projectWindow(float[] path, float x, float y, float minS, float maxS) {
+        float total = StitchPattern.length(path);
+        float aBound = Mth.clamp(minS, 0F, total);
+        float bBound = Mth.clamp(maxS, aBound, total);
+        float bestD = Float.MAX_VALUE;
+        float bestS = aBound;
+        float arc = 0F;
+        for (int i = 2; i + 1 < path.length; i += 2) {
+            float ax = path[i - 2];
+            float ay = path[i - 1];
+            float dx = path[i] - ax;
+            float dy = path[i + 1] - ay;
+            float len2 = dx * dx + dy * dy;
+            float len = Mth.sqrt(len2);
+            float segEnd = arc + len;
+            if (len > 0F && segEnd >= aBound - 1.0E-6F && arc <= bBound + 1.0E-6F) {
+                float tMin = Mth.clamp((aBound - arc) / len, 0F, 1F);
+                float tMax = Mth.clamp((bBound - arc) / len, tMin, 1F);
+                float t = Mth.clamp(((x - ax) * dx + (y - ay) * dy) / len2, tMin, tMax);
+                float qx = ax + dx * t - x;
+                float qy = ay + dy * t - y;
+                float d = Mth.sqrt(qx * qx + qy * qy);
+                if (d < bestD) {
+                    bestD = d;
+                    bestS = arc + t * len;
+                }
+            }
+            arc = segEnd;
+        }
+        return new float[]{bestS, bestD};
     }
 
     /** Arc position along a polyline of the nearest point and the distance to it: {s, d}. */
@@ -320,10 +378,58 @@ public final class LeatherworkJob {
     public float seatY(int panel) { return seatY[panel]; }
     public float seatRot(int panel) { return seatRot[panel]; }
 
+    /** Whether {@code panel} can be seated now (not yet seated and all prerequisite panels are seated). */
+    public boolean canPlace(int panel) {
+        if (panel < 0 || panel >= seated.length || seated[panel]) return false;
+        for (int dep : pattern.panels().get(panel).dependsOn()) {
+            if (dep >= 0 && dep < seated.length && !seated[dep]) return false;
+        }
+        return true;
+    }
+
+    /** Lowest-index unseated panel whose prerequisites are satisfied, or -1 if all are seated. */
+    public int nextRecommendedPanel() {
+        for (int p = 0; p < seated.length; p++) {
+            if (canPlace(p)) return p;
+        }
+        return -1;
+    }
+
+    /** Whether every panel belonging to {@code group} is seated. */
+    public boolean groupSeated(String group) {
+        if (group == null || group.isEmpty()) return false;
+        boolean any = false;
+        for (int p = 0; p < seated.length; p++) {
+            if (group.equals(pattern.panels().get(p).group())) {
+                any = true;
+                if (!seated[p]) return false;
+            }
+        }
+        return any;
+    }
+
+    /** Whether every stitch action belonging to joins in {@code group} is complete. */
+    public boolean groupStitched(String group) {
+        if (group == null || group.isEmpty()) return false;
+        boolean any = false;
+        int idx = 0;
+        for (WorkPattern.Join j : pattern.joins()) {
+            if (group.equals(j.group())) {
+                any = true;
+                for (int k = 0; k < j.actions(); k++) {
+                    if (Float.isNaN(stitchQuality[idx + k])) return false;
+                }
+            }
+            idx += j.actions();
+        }
+        return any;
+    }
+
     /** Seats a panel when it was let go near its place, turned about right. The panel settles exactly into place. */
     public Outcome place(int panel, float x, float y, float rot, float toleranceScale) {
         if (workStage() != Stage.ASSEMBLY) return Outcome.WRONG_STAGE;
         if (panel < 0 || panel >= seated.length || seated[panel]) return Outcome.IGNORED;
+        if (!canPlace(panel)) return Outcome.OUT_OF_ORDER;
         WorkPattern.Placement target = pattern.placement(panel);
         float posTol = target.posTol() * toleranceScale;
         float rotTol = target.rotTol() * toleranceScale;
@@ -651,6 +757,7 @@ public final class LeatherworkJob {
     public void settle() {
         dropThread();
         cutting = false;
+        strokeCut = -1;
     }
 
     /** The piece as clients may see it: the item, its damage, name, colour and glint; nothing else of its data. */

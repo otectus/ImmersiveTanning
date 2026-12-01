@@ -1,5 +1,6 @@
 package com.otectus.immersivetanning.client.screen;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -11,15 +12,19 @@ import java.util.List;
 
 /**
  * The one look every Immersive Tanning screen and the JEI categories share: Minecraft's own container panel, slots,
- * buttons and scroller. Every surface is drawn from Minecraft's textures through the resource manager, so a resource
- * pack that restyles vanilla containers restyles these screens too, and nothing here is a texture of this mod. Text
- * follows vanilla containers: dark grey labels on the light panel, light text inside the dark gameplay displays.
+ * buttons, bars and scroller. Every surface is a texture drawn through the resource manager, so a resource pack that
+ * restyles vanilla containers restyles these screens too. The one exception is the dark display, which Minecraft has
+ * no texture for: it comes from this mod's {@code gui/hud.png}. Text follows vanilla containers: dark grey labels on
+ * the light panel, light text inside the dark gameplay displays.
  */
 public final class VanillaGui {
     public static final ResourceLocation PANEL = new ResourceLocation("textures/gui/demo_background.png");
     public static final ResourceLocation SLOTS = new ResourceLocation("textures/gui/container/generic_54.png");
     public static final ResourceLocation WIDGETS = new ResourceLocation("textures/gui/widgets.png");
     public static final ResourceLocation SCROLLER = new ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
+    /** Boss bars; the white one (track at v 60, fill at v 65) is tinted for every bar here. */
+    public static final ResourceLocation BARS = new ResourceLocation("textures/gui/bars.png");
+    public static final ResourceLocation HUD = new ResourceLocation("immersive_tanning", "textures/gui/hud.png");
 
     /** Container titles and labels (vanilla {@code 0x404040}). */
     public static final int LABEL = 0xFF404040;
@@ -40,19 +45,18 @@ public final class VanillaGui {
         g.blitNineSliced(PANEL, x, y, w, h, 4, 248, 166, 0, 0);
     }
 
-    /** A recessed field in the colours of a vanilla slot (dark top-left edge, white bottom-right edge). */
+    /** A recessed field: a vanilla slot's bevel (dark top-left, white bottom-right) stretched to any size. */
     public static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xFF8B8B8B);
-        g.fill(x, y, x + w - 1, y + 1, 0xFF373737);
-        g.fill(x, y, x + 1, y + h - 1, 0xFF373737);
-        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
-        g.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
+        g.blitNineSliced(SLOTS, x, y, w, h, 1, 18, 18, 7, 17);
     }
 
-    /** A recessed dark display for gameplay surfaces that need contrast (the fleshing beam, the stitching board). */
+    /** A recessed dark display for gameplay surfaces and readouts that need contrast. */
     public static void display(GuiGraphics g, int x, int y, int w, int h) {
-        inset(g, x, y, w, h);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF262626);
+        if (w <= 0 || h <= 0) return;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.blitNineSliced(HUD, x, y, w, h, 2, 16, 16, 32, 0);
+        RenderSystem.disableBlend();
     }
 
     /**
@@ -90,15 +94,22 @@ public final class VanillaGui {
         return mx >= x && mx < x + 14 && my >= y && my < y + h;
     }
 
-    /** A vanilla-style bar: recessed track, flat fill and a one-pixel highlight on top. */
+    /** A vanilla bar: the boss bar's track with its white fill tinted to {@code color}, filled to {@code fraction}. */
     public static void bar(GuiGraphics g, int x, int y, int w, int h, float fraction, int color) {
-        inset(g, x - 1, y - 1, w + 2, h + 2);
-        g.fill(x, y, x + w, y + h, 0xFF373737);
-        int filled = Math.round(w * Math.max(0F, Math.min(1F, fraction)));
-        if (filled > 0) {
-            g.fill(x, y, x + filled, y + h, color);
-            if (h > 2) g.fill(x, y, x + filled, y + 1, 0x60FFFFFF);
-        }
+        g.blitNineSliced(BARS, x - 1, y - 1, w + 2, h + 2, 1, 182, 5, 0, 60);
+        tinted(g, x, y, Math.round(w * Math.max(0F, Math.min(1F, fraction))), h, color);
+    }
+
+    /** The boss bar's white fill over (x, y, w, h), tinted to {@code argb}. */
+    public static void tinted(GuiGraphics g, int x, int y, int w, int h, int argb) {
+        if (w <= 0 || h <= 0) return;
+        float a = ((argb >>> 24) & 255) / 255F;
+        g.setColor(((argb >> 16) & 255) / 255F, ((argb >> 8) & 255) / 255F, (argb & 255) / 255F, a == 0F ? 1F : a);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.blitNineSliced(BARS, x, y, w, h, 1, 182, 5, 0, 65);
+        RenderSystem.disableBlend();
+        g.setColor(1F, 1F, 1F, 1F);
     }
 
     public static Button button(int x, int y, int width, int height, Component label, Button.OnPress onPress) {

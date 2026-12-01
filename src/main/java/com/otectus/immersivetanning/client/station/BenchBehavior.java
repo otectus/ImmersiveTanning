@@ -12,6 +12,7 @@ import com.otectus.immersivetanning.network.packet.StationAckPacket;
 import com.otectus.immersivetanning.network.packet.StationCommandPacket;
 import com.otectus.immersivetanning.network.packet.WorkResultPacket;
 import com.otectus.immersivetanning.registry.ModItems;
+import com.otectus.immersivetanning.registry.ModSounds;
 import com.otectus.immersivetanning.station.BenchGeometry;
 import com.otectus.immersivetanning.work.LeatherworkJob;
 import com.otectus.immersivetanning.work.WorkAction;
@@ -20,6 +21,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -63,6 +65,12 @@ public final class BenchBehavior extends StationBehavior {
     private WorkResultPacket result;
     private long resultMs;
     private long rejectMs;
+    private boolean wasAligned;
+    private boolean wasInCleanBand;
+    private int predictedCut = -1;
+    private float predictedFrontier;
+    private float predLastX;
+    private float predLastY;
 
     public BenchBehavior(StationFocus.Session session) {
         super(session);
@@ -180,7 +188,7 @@ public final class BenchBehavior extends StationBehavior {
                 int c = job.activeCut();
                 if (c >= 0) {
                     float[] path = pattern.cutPath(c);
-                    float[] at = StitchPattern.pointAt(path, job.cutProgress(c));
+                    float[] at = StitchPattern.pointAt(path, displayCutProgress(job, c));
                     list.add(new Target("cut", planeBox(at[0], at[1], 0.06F), Component.translatable(hasKnife() ? "verb.immersive_tanning.cut"
                             : "verb.immersive_tanning.need_knife_cut", c + 1, pattern.cuts().size()), op && hasKnife()));
                 }
@@ -189,8 +197,16 @@ public final class BenchBehavior extends StationBehavior {
                 for (int p = 0; p < pattern.panels().size(); p++) {
                     if (job.seated(p)) continue;
                     float[] at = panelPlace(job, p);
-                    list.add(new Target("panel" + p, planeBox(at[0], at[1], 0.08F), Component.translatable("verb.immersive_tanning.lift_panel",
-                            panelName(pattern.panels().get(p))), op));
+                    WorkPattern.Panel panel = pattern.panels().get(p);
+                    if (job.canPlace(p)) {
+                        list.add(new Target("panel" + p, planeBox(at[0], at[1], 0.08F),
+                                Component.translatable("verb.immersive_tanning.lift_panel", panelName(panel)), op));
+                    } else {
+                        int missing = firstMissingDep(job, panel);
+                        Component depName = missing >= 0 ? panelName(pattern.panels().get(missing)) : panelName(panel);
+                        list.add(new Target("locked" + p, planeBox(at[0], at[1], 0.075F),
+                                Component.translatable("verb.immersive_tanning.seat_first", depName), false));
+                    }
                 }
             }
             case STITCHING -> {
@@ -218,6 +234,21 @@ public final class BenchBehavior extends StationBehavior {
             }
         }
         return list;
+    }
+
+    private static int firstMissingDep(LeatherworkJob job, WorkPattern.Panel panel) {
+        for (int dep : panel.dependsOn()) {
+            if (!job.seated(dep)) return dep;
+        }
+        return -1;
+    }
+
+    /** Whether {@code panel} is currently within placement tolerance at its carried pose. */
+    public boolean isPanelAligned(LeatherworkJob job, int panel, float[] at) {
+        WorkPattern.Placement target = job.pattern().placement(panel);
+        float scale = ClientConfig.get(ClientConfig.ASSISTED_PROFILE) ? 1.5F : 1F;
+        return Mth.sqrt((at[0] - target.x()) * (at[0] - target.x()) + (at[1] - target.y()) * (at[1] - target.y())) <= target.posTol() * scale
+                && Math.abs(Mth.wrapDegrees(at[2] - target.rot())) <= target.rotTol() * scale;
     }
 
     private static Component panelName(WorkPattern.Panel panel) {
@@ -273,7 +304,40 @@ public final class BenchBehavior extends StationBehavior {
         if (tool == Tool.PANEL) {
             carryX = Mth.clamp(wx - grabX, 0F, 1F);
             carryY = Mth.clamp(wy - grabY, 0F, 1F);
+            LeatherworkJob job = job();
+            if (job != null && carried >= 0) {
+                boolean aligned = isPanelAligned(job, carried, new float[]{carryX, carryY, carryRot});
+                if (aligned && !wasAligned) playCue(1.15F);
+                wasAligned = aligned;
+            }
         }
+        if (tool == Tool.AWL && stitching >= 0) {
+            LeatherworkJob job = job();
+            if (job != null) {
+                float[] f = job.stitchFrame(stitching);
+                WorkPattern.Join join = job.pattern().joinOf(stitching);
+                float drawn = drawnDistance(wx, wy, f);
+                float widen = ClientConfig.get(ClientConfig.ASSISTED_PROFILE) ? 0.25F : 0F;
+                boolean inClean = drawn >= join.pullMin() * (1F - widen) && drawn <= join.pullMax() * (1F + widen);
+                if (inClean && !wasInCleanBand) playCue(1.3F);
+                wasInCleanBand = inClean;
+            }
+        }
+    }
+
+    private static float drawnDistance(float x, float y, float[] f) {
+        float vx = x - f[4];
+        float vy = y - f[5];
+        float across = Math.abs(vx * f[6] + vy * f[7]);
+        float along = Mth.sqrt(Math.max(0F, vx * vx + vy * vy - across * across));
+        return Math.max(0F, across - 0.5F * along);
+    }
+
+    private static void playCue(float pitch) {
+        if (!ClientConfig.get(ClientConfig.TIMING_CUE_SOUNDS)) return;
+        float volume = (float) (double) ClientConfig.get(ClientConfig.SOUND_CUE_VOLUME) * 0.45F;
+        if (volume <= 0.01F) return;
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.TIMING_CUE.get(), pitch, volume));
     }
 
     // ------------------------------------------------------------------ press and release
@@ -306,14 +370,14 @@ public final class BenchBehavior extends StationBehavior {
             case RESERVED, CUTTING -> {
                 if (!onPlane || !hasKnife()) return false;
                 tool = Tool.KNIFE;
-                gesture = new Gesture(WorkAction.BENCH_CUT, Gesture.Space.PLANE, 0.006F);
+                gesture = new Gesture(WorkAction.BENCH_CUT, Gesture.Space.PLANE, 0.006F).sink(this::predictCut);
                 gesture.begin(wx, wy);
                 return true;
             }
             case ASSEMBLY -> {
                 int p = panelAt(job, wx, wy);
                 if (p < 0 && t != null && t.id().startsWith("panel")) p = Integer.parseInt(t.id().substring(5));
-                if (p < 0) return false;
+                if (p < 0 || !job.canPlace(p)) return false;
                 float[] at = panelPlace(job, p);
                 carried = p;
                 carryX = at[0];
@@ -321,6 +385,7 @@ public final class BenchBehavior extends StationBehavior {
                 carryRot = at[2];
                 grabX = wx - at[0];
                 grabY = wy - at[1];
+                wasAligned = isPanelAligned(job, p, at);
                 tool = Tool.PANEL;
                 return true;
             }
@@ -337,6 +402,7 @@ public final class BenchBehavior extends StationBehavior {
                 if (d > LeatherworkJob.HOLE_TOLERANCE * (ClientConfig.get(ClientConfig.ASSISTED_PROFILE) ? 1.5F : 1F) * 1.4F) return false;
                 tool = Tool.AWL;
                 stitching = next;
+                wasInCleanBand = false;
                 gesture = new Gesture(WorkAction.BENCH_STITCH, Gesture.Space.PLANE, 0.004F).args(next);
                 gesture.begin(wx, wy);
                 return true;
@@ -369,7 +435,58 @@ public final class BenchBehavior extends StationBehavior {
             gesture.end(wx, wy);
             tool = Tool.NONE;
             stitching = -1;
+            clearCutPrediction();
         }
+    }
+
+    private void clearCutPrediction() {
+        predictedCut = -1;
+        predictedFrontier = 0F;
+    }
+
+    private void predictCut(float x, float y, boolean first) {
+        LeatherworkJob job = job();
+        if (job == null) {
+            clearCutPrediction();
+            return;
+        }
+        int active = job.activeCut();
+        if (first) {
+            predictedCut = active;
+            predictedFrontier = active >= 0 ? job.cutFrontier(active) : 0F;
+            predLastX = x;
+            predLastY = y;
+            return;
+        }
+        int c = predictedCut;
+        if (c < 0 || c != active) {
+            predLastX = x;
+            predLastY = y;
+            return;
+        }
+        predictedFrontier = Math.max(predictedFrontier, job.cutFrontier(c));
+        float[] path = job.pattern().cutPath(c);
+        float length = StitchPattern.length(path);
+        float scale = ClientConfig.get(ClientConfig.ASSISTED_PROFILE) ? 1.5F : 1F;
+        float tol = job.pattern().cuts().get(c).tolerance() * scale;
+        float[] step = LeatherworkJob.advanceCutStep(path, length, tol, predictedFrontier, predLastX, predLastY, x, y);
+        if (step != null) predictedFrontier = step[0];
+        predLastX = x;
+        predLastY = y;
+    }
+
+    public float displayCutFrontier(LeatherworkJob job, int c) {
+        if (c < 0 || c >= job.pattern().cuts().size()) return 0F;
+        float server = job.cutFrontier(c);
+        if (tool == Tool.KNIFE && predictedCut == c && c == job.activeCut()) {
+            return Math.max(server, predictedFrontier);
+        }
+        return server;
+    }
+
+    public float displayCutProgress(LeatherworkJob job, int c) {
+        float length = StitchPattern.length(job.pattern().cutPath(c));
+        return length <= 0F ? 1F : Mth.clamp(displayCutFrontier(job, c) / length, 0F, 1F);
     }
 
     private boolean releaseRecent() {
@@ -397,6 +514,7 @@ public final class BenchBehavior extends StationBehavior {
         }
         tool = Tool.NONE;
         carried = -1;
+        clearCutPrediction();
     }
 
     @Override
@@ -408,6 +526,7 @@ public final class BenchBehavior extends StationBehavior {
         if (tool != Tool.NONE) tool = Tool.NONE;
         carried = -1;
         stitching = -1;
+        clearCutPrediction();
     }
 
     @Override
@@ -438,7 +557,8 @@ public final class BenchBehavior extends StationBehavior {
             if (c < 0) return null;
             float[] path = job.pattern().cutPath(c);
             float length = StitchPattern.length(path);
-            float s = LeatherworkJob.project(path, wx, wy)[0] + (dx + dy) * speed;
+            float cur = displayCutFrontier(job, c);
+            float s = LeatherworkJob.projectWindow(path, wx, wy, Math.max(0F, cur - 0.12F), Math.min(length, cur + 0.12F))[0] + (dx + dy) * speed;
             float[] p = StitchPattern.pointAt(path, Mth.clamp(s / Math.max(1.0E-4F, length), 0F, 1F));
             return PointerRay.projectLocal(pos, facing, BenchGeometry.point(p[0], p[1]));
         }
@@ -504,9 +624,14 @@ public final class BenchBehavior extends StationBehavior {
 
     @Override
     public void ack(StationAckPacket packet) {
-        if (!packet.accepted() && packet.code() == StationAckPacket.OUT_OF_PLACE) rejectMs = System.currentTimeMillis();
+        if (!packet.accepted() && (packet.code() == StationAckPacket.OUT_OF_PLACE || packet.code() == StationAckPacket.OUT_OF_ORDER)) {
+            rejectMs = System.currentTimeMillis();
+        }
         // A refused command means the server's job is not what this client predicted; trust the next sync.
-        if (!packet.accepted()) releasedStitch = -1;
+        if (!packet.accepted()) {
+            releasedStitch = -1;
+            clearCutPrediction();
+        }
     }
 
     @Override
@@ -523,6 +648,9 @@ public final class BenchBehavior extends StationBehavior {
         if (tool == Tool.PANEL && (job == null || job.workStage() != LeatherworkJob.Stage.ASSEMBLY || (carried >= 0 && job.seated(carried)))) {
             tool = Tool.NONE;
             carried = -1;
+        }
+        if (predictedCut >= 0 && (tool != Tool.KNIFE || job == null || job.activeCut() != predictedCut)) {
+            clearCutPrediction();
         }
     }
 
@@ -590,34 +718,105 @@ public final class BenchBehavior extends StationBehavior {
                 }
             }
             if (System.currentTimeMillis() - rejectMs < 1800L) guide.add(Component.translatable("hint.immersive_tanning.bench_not_seated"));
-            if (tool == Tool.AWL && stitching >= 0 && ClientConfig.get(ClientConfig.TENSION_INDICATOR)) tensionGauge(g, font, job, width, height);
+        }
+        // The bench's own actions sit at the top right, never over the work plane, the open book or the step header:
+        // when the row does not fit beside them it drops below the header.
+        int minX = bookOpen && job == null ? book.right() + 6 : 6;
+        int controlsBottom;
+        if (job != null) {
+            int controlsW = controlsWidth(font, bench, job);
+            boolean beside = controlsW == 0 || Hud.stepsWidth(font, STEP_LABELS) + 6 + 12 + controlsW <= width - 12;
+            int stepsRoom = beside ? width - 12 - (controlsW == 0 ? 0 : controlsW + 12) : width - 12;
+            int stepsBottom = stepHeader(g, font, job, stepsRoom);
+            controlsBottom = beside ? Math.max(stepsBottom, controls(g, font, bench, job, width, 6 + stepsRoom + 12, 6, mouseX, mouseY))
+                    : controls(g, font, bench, job, width, 6, stepsBottom + 4, mouseX, mouseY);
+            if (tool == Tool.AWL && stitching >= 0 && ClientConfig.get(ClientConfig.TENSION_INDICATOR)) {
+                tensionGauge(g, font, job, width, Math.max(40, controlsBottom + 18));
+            }
+        } else {
+            controls(g, font, bench, null, width, minX, 6, mouseX, mouseY);
         }
         int guideTop = guide.isEmpty() ? height - 54 : Hud.guide(g, font, guide, width, height);
         if (hovered != null && !gestureActive() && !(bookOpen && book.covers(mouseX, mouseY))) {
             Hud.verb(g, font, hovered.verb(), mouseX, mouseY, width, guideTop - 4, hovered.enabled());
         }
-        // The bench's own actions sit at the top right, never over the work plane or under a stroke.
-        controls(g, font, bench, job, width, 6, mouseX, mouseY);
     }
 
-    private void tensionGauge(GuiGraphics g, Font font, LeatherworkJob job, int width, int height) {
+    private static final Component[] STEP_LABELS = {
+            Component.translatable("hud.immersive_tanning.step.cut"),
+            Component.translatable("hud.immersive_tanning.step.assemble"),
+            Component.translatable("hud.immersive_tanning.step.stitch"),
+            Component.translatable("hud.immersive_tanning.step.tie")
+    };
+
+    private int stepHeader(GuiGraphics g, Font font, LeatherworkJob job, int maxWidth) {
+        WorkPattern pattern = job.pattern();
+        LeatherworkJob.Stage stage = job.workStage();
+        int active = switch (stage) {
+            case RESERVED, CUTTING -> 0;
+            case ASSEMBLY -> 1;
+            case STITCHING -> 2;
+            default -> 3;
+        };
+        Component detail = switch (stage) {
+            case RESERVED, CUTTING -> {
+                int c = job.activeCut();
+                int total = pattern.cuts().size();
+                if (c < 0) yield null;
+                WorkPattern.Panel cutPanel = pattern.panels().get(pattern.cuts().get(c).panel());
+                yield Component.translatable("hud.immersive_tanning.detail.cut_panel", panelName(cutPanel), c + 1, total);
+            }
+            case ASSEMBLY -> {
+                int seated = 0;
+                for (int p = 0; p < pattern.panels().size(); p++) if (job.seated(p)) seated++;
+                int focusPanel = tool == Tool.PANEL && carried >= 0 ? carried : job.nextRecommendedPanel();
+                String group = focusPanel >= 0 ? pattern.panels().get(focusPanel).group() : "";
+                Component gName = groupName(group);
+                yield gName != null
+                        ? Component.translatable("hud.immersive_tanning.detail.group_count", gName, seated, pattern.panels().size())
+                        : Component.translatable("hud.immersive_tanning.detail.assemble", seated, pattern.panels().size());
+            }
+            case STITCHING -> {
+                int next = job.nextStitch();
+                if (next < 0) yield null;
+                WorkPattern.Join join = pattern.joinOf(next);
+                Component seam = seamName(join.id());
+                Component gName = groupName(join.group());
+                yield gName != null
+                        ? Component.translatable("hud.immersive_tanning.detail.group_seam", gName, seam, next + 1, job.stitchCount())
+                        : Component.translatable("hud.immersive_tanning.detail.seam", seam, next + 1, job.stitchCount());
+            }
+            case TIE -> Component.translatable("hud.immersive_tanning.detail.tie");
+            default -> null;
+        };
+        return Hud.steps(g, font, 6, 6, active, STEP_LABELS, detail, maxWidth);
+    }
+
+    @Nullable
+    private static Component groupName(String group) {
+        if (group == null || group.isEmpty()) return null;
+        String key = "work.immersive_tanning.group." + group;
+        return net.minecraft.locale.Language.getInstance().has(key) ? Component.translatable(key) : null;
+    }
+
+    private static Component seamName(String id) {
+        String key = "work.immersive_tanning.seam." + id;
+        return net.minecraft.locale.Language.getInstance().has(key)
+                ? Component.translatable(key) : Component.literal(id.replace('_', ' '));
+    }
+
+    private void tensionGauge(GuiGraphics g, Font font, LeatherworkJob job, int width, int y) {
         float[] f = job.stitchFrame(stitching);
         WorkPattern.Join join = job.pattern().joinOf(stitching);
-        float vx = wx - f[4];
-        float vy = wy - f[5];
-        float across = Math.abs(vx * f[6] + vy * f[7]);
-        float along = Mth.sqrt(Math.max(0F, vx * vx + vy * vy - across * across));
-        float drawn = Math.max(0F, across - 0.5F * along);
+        float drawn = drawnDistance(wx, wy, f);
         String state = drawn < join.pullMin() ? "slack" : drawn > join.pullMax() ? "puckered" : "even";
-        Hud.tension(g, font, width - 140, 40, drawn, join.pullMin(), join.pullIdeal(), join.pullMax(),
+        Hud.tension(g, font, width - Hud.TENSION_WIDTH - 11, y, drawn, join.pullMin(), join.pullIdeal(), join.pullMax(),
                 Component.translatable("tension.immersive_tanning." + state));
     }
 
-    private void controls(GuiGraphics g, Font font, LeatherworkersBenchBlockEntity bench, @Nullable LeatherworkJob job, int width, int y,
-                          int mouseX, int mouseY) {
+    /** The bench's actions now: ids and labels in the same order. */
+    private void controlList(LeatherworkersBenchBlockEntity bench, @Nullable LeatherworkJob job, List<String> ids, List<Component> labels) {
         if (!session.operator) return;
-        List<String> ids = new ArrayList<>();
-        List<Component> labels = new ArrayList<>();
         LocalPlayer player = Minecraft.getInstance().player;
         boolean owner = job != null && (job.owner() == null || job.owner().equals(player.getUUID()));
         if (job == null) {
@@ -650,16 +849,24 @@ public final class BenchBehavior extends StationBehavior {
                 labels.add(Component.translatable("button.immersive_tanning.hand_off"));
             }
         }
-        int total = 0;
-        for (Component c : labels) total += font.width(c) + 14;
-        int x = width - 6 - total + 4;
-        for (int i = 0; i < ids.size(); i++) {
-            Component c = labels.get(i);
-            int w = font.width(c) + 10;
-            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 14;
-            buttons.add(Hud.button(g, font, ids.get(i), c, x, y, true, hover));
-            x += w + 4;
-        }
+    }
+
+    private int controlsWidth(Font font, LeatherworkersBenchBlockEntity bench, @Nullable LeatherworkJob job) {
+        List<String> ids = new ArrayList<>();
+        List<Component> labels = new ArrayList<>();
+        controlList(bench, job, ids, labels);
+        int total = labels.isEmpty() ? 0 : -4;
+        for (Component c : labels) total += Hud.buttonWidth(font, c) + 4;
+        return total;
+    }
+
+    /** Draws the bench's actions at the top right, right of {@code minX}; returns the y below them. */
+    private int controls(GuiGraphics g, Font font, LeatherworkersBenchBlockEntity bench, @Nullable LeatherworkJob job, int width, int minX,
+                         int y, int mouseX, int mouseY) {
+        List<String> ids = new ArrayList<>();
+        List<Component> labels = new ArrayList<>();
+        controlList(bench, job, ids, labels);
+        return Hud.topRight(g, font, ids, labels, width, minX, y, mouseX, mouseY, buttons);
     }
 
     @Override
@@ -688,6 +895,11 @@ public final class BenchBehavior extends StationBehavior {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public int hudLeftEdge() {
+        return bookOpen && job() == null ? book.right() + 4 : 0;
     }
 
     @Override

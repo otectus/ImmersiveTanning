@@ -15,6 +15,7 @@ import com.otectus.immersivetanning.leather.Finish;
 import com.otectus.immersivetanning.leather.LeatherworkData;
 import com.otectus.immersivetanning.minigame.FleshingSurface;
 import com.otectus.immersivetanning.minigame.SeamPatterns;
+import com.otectus.immersivetanning.minigame.StitchPattern;
 import com.otectus.immersivetanning.network.packet.StationCommandPacket;
 import com.otectus.immersivetanning.registry.ModBlocks;
 import com.otectus.immersivetanning.registry.ModItems;
@@ -217,25 +218,33 @@ public final class WorkGameTests {
     public static void cutsAdvanceOnlyAlongTheirLine(GameTestHelper h) {
         LeatherworkJob job = job(WorkPatterns.generic());
         float[] path = job.pattern().cutPath(0);
-        float length = com.otectus.immersivetanning.minigame.StitchPattern.length(path);
-        float[] start = com.otectus.immersivetanning.minigame.StitchPattern.pointAt(path, 0F);
+        float length = StitchPattern.length(path);
+        float[] start = StitchPattern.pointAt(path, 0F);
+        float[] mid = StitchPattern.pointAt(path, 0.5F);
+        float[] end = StitchPattern.pointAt(path, 1F);
         job.cut(true, true, new float[]{start[0]}, new float[]{start[1]}, 1F);
         h.assertTrue(job.cutFrontier(0) == 0F && !job.started(), "Touching the line without moving cuts nothing");
-        float[] end = com.otectus.immersivetanning.minigame.StitchPattern.pointAt(path, 1F);
+        job.cut(true, true, new float[]{start[0], mid[0]}, new float[]{start[1], mid[1]}, 1F);
+        h.assertTrue(job.cutFrontier(0) < length * 0.5F, "Jumping to the far corner does not cut the line, got " + job.cutFrontier(0));
         job.cut(true, true, new float[]{start[0], end[0]}, new float[]{start[1], end[1]}, 1F);
-        h.assertTrue(job.cutFrontier(0) < length * 0.5F, "Jumping to the far end does not cut the line, got " + job.cutFrontier(0));
-        List<float[]> half = TestSupport.along(new float[]{start[0], start[1], (start[0] + end[0]) / 2, (start[1] + end[1]) / 2}, 0.02F);
+        h.assertTrue(job.cutFrontier(0) < length * 0.5F, "Jumping start to end on a closed loop cuts nothing, got " + job.cutFrontier(0));
+        List<float[]> half = TestSupport.along(StitchPattern.subPath(path, 0F, length * 0.5F), 0.02F);
         job.cut(true, true, xs(half), ys(half), 1F);
         float frontier = job.cutFrontier(0);
-        h.assertTrue(frontier > length * 0.45F && frontier < length * 0.55F, "Half the line traced cuts half of it, got " + frontier / length);
+        h.assertTrue(frontier > length * 0.45F && frontier < length * 0.55F, "Half the outline traced cuts half of it, got " + frontier / length);
         job.cut(true, true, xs(half), ys(half), 1F);
         h.assertTrue(job.cutFrontier(0) == frontier, "Cutting the same length again adds nothing");
-        List<float[]> wide = TestSupport.along(new float[]{start[0], start[1] + 0.12F, end[0], end[1] + 0.12F}, 0.02F);
+        List<float[]> wide = TestSupport.along(new float[]{start[0], start[1] - 0.10F, mid[0], start[1] - 0.10F}, 0.02F);
+        int strayBefore = job.strayMarks().size();
         job.cut(true, true, xs(wide), ys(wide), 1F);
-        h.assertTrue(job.cutFrontier(0) == frontier && !job.strayMarks().isEmpty(), "Blade work beside the line is a rough edge, not progress");
-        List<float[]> rest = TestSupport.along(new float[]{(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, end[0], end[1]}, 0.02F);
+        h.assertTrue(job.cutFrontier(0) == frontier && job.strayMarks().size() > strayBefore,
+                "Blade work beside the outline is a rough edge, not progress");
+        List<float[]> rest = new ArrayList<>(TestSupport.along(StitchPattern.subPath(path, length * 0.5F, length), 0.02F));
+        float[] path1 = job.pattern().cutPath(1);
+        rest.addAll(TestSupport.along(StitchPattern.subPath(path1, 0F, StitchPattern.length(path1) * 0.35F), 0.02F));
         job.cut(true, true, xs(rest), ys(rest), 1F);
         h.assertTrue(job.cutDone(0), "Resuming from where it stopped finishes the cut");
+        h.assertTrue(job.cutFrontier(1) == 0F, "Follow-through after finishing cut 0 does not leak into cut 1");
         h.succeed();
     }
 
@@ -246,6 +255,29 @@ public final class WorkGameTests {
             h.assertTrue(pattern != null, "Work pattern " + name + " is defined");
             h.assertTrue(pattern.cuts().size() <= 6 && pattern.totalActions() >= 8 && pattern.totalActions() <= 16,
                     name + ": bounded contour work and 8-16 stitches, got " + pattern.cuts().size() + "/" + pattern.totalActions());
+            if (!name.equals("patch")) {
+                boolean[] hasCut = new boolean[pattern.panels().size()];
+                for (int c = 0; c < pattern.cuts().size(); c++) {
+                    WorkPattern.Cut cut = pattern.cuts().get(c);
+                    hasCut[cut.panel()] = true;
+                    float[] cp = cut.path();
+                    double closeDist = Math.hypot(cp[cp.length - 2] - cp[0], cp[cp.length - 1] - cp[1]);
+                    h.assertTrue(closeDist < 1.0E-3, name + " cut " + cut.id() + ": contour cut closes its perimeter");
+                }
+                for (int p = 0; p < pattern.panels().size(); p++) {
+                    if (!pattern.panels().get(p).isHardware()) {
+                        h.assertTrue(hasCut[p], name + ": every leather panel has a full contour cut (" + pattern.panels().get(p).id() + ")");
+                    }
+                }
+                LeatherworkJob partial = job(pattern);
+                for (int c = 0; c < pattern.cuts().size(); c++) {
+                    float[] path = pattern.cutPath(c);
+                    List<float[]> half = TestSupport.along(StitchPattern.subPath(path, 0F, StitchPattern.length(path) * 0.5F), 0.02F);
+                    partial.cut(true, true, xs(half), ys(half), 1F);
+                }
+                h.assertTrue(partial.workStage() == LeatherworkJob.Stage.CUTTING && partial.activeCut() >= 0,
+                        name + ": partial cuts cannot finish cutting stage");
+            }
             for (int a = 0; a < pattern.totalActions(); a++) {
                 LeatherworkJob probe = job(pattern);
                 cutAndSeat(probe);
@@ -253,9 +285,8 @@ public final class WorkGameTests {
                 float gap = (float) Math.hypot(f[2] - f[0], f[3] - f[1]);
                 h.assertTrue(gap > 0.015F && gap < 0.12F, name + " stitch " + a + ": the holes straddle a seam, " + gap + " apart");
                 float pull = pattern.joinOf(a).pullIdeal();
-                boolean reachable = onMat(f[4] + f[6] * pull, f[5] + f[7] * pull)
-                        || onMat(f[4] - f[6] * pull, f[5] - f[7] * pull);
-                h.assertTrue(reachable, name + " stitch " + a + ": an even pull fits on the work mat");
+                boolean reachable = onMat(f[4] + f[6] * pull, f[5] + f[7] * pull);
+                h.assertTrue(reachable, name + " stitch " + a + ": an even positive-normal pull fits on the work mat");
             }
             LeatherworkJob job = job(pattern);
             finishCleanly(job);
@@ -272,6 +303,55 @@ public final class WorkGameTests {
             finishCleanly(job);
             h.assertTrue(job.stage() == LeatherworkJob.Stage.DONE, id + ": the adapted pattern completes");
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void overhauledPatternsEnforceAssemblyOrderAndHardware(GameTestHelper h) {
+        // Boots: full pair (6 panels, left & right), depends_on enforced.
+        WorkPattern boots = WorkPatterns.get(ImmersiveTanning.id("boots"));
+        h.assertTrue(boots != null && boots.panels().size() == 6, "Boots pattern builds a pair (6 panels)");
+        LeatherworkJob bootJob = job(boots);
+        for (int c = 0; c < boots.cuts().size(); c++) {
+            List<float[]> points = TestSupport.along(boots.cutPath(c), 0.02F);
+            bootJob.cut(true, true, xs(points), ys(points), 1F);
+        }
+        WorkPattern.Placement upperTarget = boots.placement(1);
+        h.assertTrue(bootJob.place(1, upperTarget.x(), upperTarget.y(), upperTarget.rot(), 1F) == LeatherworkJob.Outcome.OUT_OF_ORDER,
+                "Upper cannot be seated before its sole");
+        finishCleanly(bootJob);
+        h.assertTrue(bootJob.stage() == LeatherworkJob.Stage.DONE && bootJob.workmanship() >= 95, "Pair of boots completes cleanly");
+
+        // Saddle: iron hardware panel is not cut, sits behind girth_strap dependency, and auxiliary materials still cancel cleanly.
+        WorkPattern saddle = WorkPatterns.get(ImmersiveTanning.id("saddle"));
+        h.assertTrue(saddle != null && saddle.panels().size() == 5 && saddle.panels().get(4).isHardware(),
+                "Saddle includes an iron hardware component");
+        for (WorkPattern.Cut cut : saddle.cuts()) {
+            h.assertTrue(!saddle.panels().get(cut.panel()).isHardware(), "Hardware is never cut");
+        }
+        LeatherworkJob saddleJob = job(saddle);
+        for (int c = 0; c < saddle.cuts().size(); c++) {
+            List<float[]> points = TestSupport.along(saddle.cutPath(c), 0.02F);
+            saddleJob.cut(true, true, xs(points), ys(points), 1F);
+        }
+        WorkPattern.Placement hwTarget = saddle.placement(4);
+        h.assertTrue(saddleJob.place(4, hwTarget.x(), hwTarget.y(), hwTarget.rot(), 1F) == LeatherworkJob.Outcome.OUT_OF_ORDER,
+                "Hardware cannot be attached before girth_strap is seated");
+        finishCleanly(saddleJob);
+        h.assertTrue(saddleJob.stage() == LeatherworkJob.Stage.DONE && saddleJob.workmanship() >= 95, "Saddle completes cleanly");
+
+        // Backwards compatibility: a v1 NBT snapshot without Kind/Group/Depends loads cleanly.
+        CompoundTag legacyTag = WorkPatterns.generic().save();
+        ListTag panels = legacyTag.getList("Panels", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < panels.size(); i++) {
+            CompoundTag pt = panels.getCompound(i);
+            pt.remove("Kind");
+            pt.remove("Group");
+            pt.remove("Depends");
+        }
+        WorkPattern reloaded = WorkPattern.load(legacyTag);
+        h.assertTrue(reloaded != null && reloaded.panels().size() == 2 && !reloaded.panels().get(0).isHardware(),
+                "Saved v1 pattern without optional metadata loads cleanly");
         h.succeed();
     }
 
