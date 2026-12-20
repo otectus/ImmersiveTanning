@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2026-12-20
+
+### Fixed
+- **Station block model Z-fighting (`tanners_rack`, `tanners_vat`):** Removed buried coplanar bottom faces on Tanner's Rack uprights inside the base collars and trimmed Tanner's Vat side handle lugs (`y = 7.5..9.0`) cleanly between the bottom handle bar and upper mount pins, eliminating 24 coplanar overlaps and texture flickering.
+
 ## 1.4.0 - Standalone Stations & Leatherworking Overhaul
 
 ### Standalone Forge Architecture

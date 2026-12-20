@@ -1,0 +1,91 @@
+{
+  "project_slug": "immersive-tanning",
+  "project_title": "Immersive Tanning",
+  "mod_id": "immersive_tanning",
+  "publish_to_site": true,
+  "versions": ["1.20.1"],
+  "loaders": ["Forge"],
+  "guides": [
+    {
+      "file": "GETTING_STARTED.md",
+      "slug": "immersive-tanning-getting-started",
+      "title": "Immersive Tanning: Getting Started",
+      "nav_title": "Getting Started",
+      "section": "players",
+      "order": 1,
+      "summary": "Overview of Immersive Tanning for Forge 1.20.1, station keybindings, camera modes, and a step-by-step first workshop walkthrough."
+    },
+    {
+      "file": "HIDES_AND_TANNING.md",
+      "slug": "immersive-tanning-hides-and-tanning",
+      "title": "Immersive Tanning: Hides and Tanning",
+      "nav_title": "Hides & Tanning",
+      "section": "players",
+      "order": 2,
+      "summary": "Raw hide sizes, innate creature traits, bark stripping, fleshing on the Tanner's Rack, batch tanning in the Vat, and drying finishes."
+    },
+    {
+      "file": "LEATHERWORKING_AND_GEAR.md",
+      "slug": "immersive-tanning-leatherworking-and-gear",
+      "title": "Immersive Tanning: Leatherworking and Gear",
+      "nav_title": "Leatherworking & Gear",
+      "section": "players",
+      "order": 3,
+      "summary": "Supple, Harness, and Hardened finishes, quality scoring, cutting, assembly, and stitching on the bench, plus field and bench repair."
+    },
+    {
+      "file": "ITEMS_AND_RECIPES.md",
+      "slug": "immersive-tanning-items-and-recipes",
+      "title": "Immersive Tanning: Items and Recipes",
+      "nav_title": "Items & Recipes",
+      "section": "players",
+      "order": 4,
+      "summary": "Every block, item, crafting grid, Binding Leather conversion, bench recipe, villager trade, JEI page, and advancement in the mod."
+    },
+    {
+      "file": "COMMANDS.md",
+      "slug": "immersive-tanning-commands",
+      "title": "Immersive Tanning: Commands",
+      "nav_title": "Commands",
+      "section": "pack-makers",
+      "order": 5,
+      "summary": "Operator diagnostic commands (/immersive_tanning report, inspect, inspect type, and advance) for checking recipes, hides, and clocks."
+    },
+    {
+      "file": "CONFIGURATION.md",
+      "slug": "immersive-tanning-configuration",
+      "title": "Immersive Tanning: Configuration",
+      "nav_title": "Configuration",
+      "section": "pack-makers",
+      "order": 6,
+      "summary": "Complete reference for every server and client configuration option in immersive_tanning-server.toml and immersive_tanning-client.toml."
+    },
+    {
+      "file": "COMPATIBILITY.md",
+      "slug": "immersive-tanning-compatibility",
+      "title": "Immersive Tanning: Compatibility",
+      "nav_title": "Compatibility",
+      "section": "pack-makers",
+      "order": 7,
+      "summary": "Integrations with Genetic Animals, Butchery, Ice and Fire, Alex's Mobs, Lycanites, JEI, Jade, performance mods, and multiplayer rules."
+    },
+    {
+      "file": "PACK_AUTHORS.md",
+      "slug": "immersive-tanning-pack-authors",
+      "title": "Immersive Tanning: Pack Authors and API",
+      "nav_title": "Pack Authors",
+      "section": "pack-makers",
+      "order": 8,
+      "summary": "Datapack schemas for hide sources, traits, mounting, bench recipes, work patterns, loot functions, tags, upgrades, and the Java API."
+    },
+    {
+      "file": "FAQ.md",
+      "slug": "immersive-tanning-faq",
+      "title": "Immersive Tanning: FAQ and Troubleshooting",
+      "nav_title": "FAQ & Troubleshooting",
+      "section": "players",
+      "order": 9,
+      "summary": "Troubleshooting answers for hide drops, fleshing, vat clocks, bench blueprints, repair rules, compatibility quirks, and bug reports."
+    }
+  ]
+}

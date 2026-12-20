@@ -9,6 +9,13 @@ and the leather where you point them.
 > **Two moments of skill. One strategic material choice. Batch everything passive. Show state physically.
 > Make the resulting leather change how the player plays.**
 
+## Documentation
+
+Full player and modpack guides are in [docs/README.md](docs/README.md):
+
+- **Players:** [Getting started](docs/GETTING_STARTED.md) · [Hides & tanning](docs/HIDES_AND_TANNING.md) · [Leatherworking & gear](docs/LEATHERWORKING_AND_GEAR.md) · [Items & recipes](docs/ITEMS_AND_RECIPES.md) · [FAQ](docs/FAQ.md)
+- **Server owners & pack makers:** [Commands](docs/COMMANDS.md) · [Configuration](docs/CONFIGURATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Pack authors & API](docs/PACK_AUTHORS.md)
+
 ## The loop
 
 **Hunt -> Flesh -> Tan -> Choose Finish -> Make -> Maintain**
@@ -170,7 +177,7 @@ Everything below is data or an optional hook; none of these mods is required.
 
 Verified against Genetic Animals 0.11.12 for 1.20.1 (mod id `eanimod`, `GeneticAnimals-0_11_12.jar`, SHA-1
 `7809ea135dd2abbb18060d832032b590ce0d8294`); the full guide, with every rule and setting, is
-[docs/compat/genetic-animals.md](docs/compat/genetic-animals.md).
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#genetic-animals-eanimod).
 
 - **Hides follow its genetics.** By default the leather and rabbit hide an animal really drops become raw hides for the
   usual rack, vat, finish and bench: each leather is one leather's worth, made up from the fewest hides up to the

@@ -203,15 +203,6 @@
             2,
             2
           ]
-        },
-        "down": {
-          "texture": "#end",
-          "uv": [
-            0,
-            0,
-            2,
-            2
-          ]
         }
       },
       "name": "Left upright"
@@ -265,15 +256,6 @@
           ]
         },
         "up": {
-          "texture": "#end",
-          "uv": [
-            0,
-            0,
-            2,
-            2
-          ]
-        },
-        "down": {
           "texture": "#end",
           "uv": [
             0,
