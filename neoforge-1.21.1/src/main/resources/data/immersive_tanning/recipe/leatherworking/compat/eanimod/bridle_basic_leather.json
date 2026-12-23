@@ -1,0 +1,26 @@
+{
+  "type": "immersive_tanning:leatherworking",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "eanimod"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "eanimod:bridle_basic_leather"
+    }
+  ],
+  "leather": 4,
+  "auxiliary": [
+    {
+      "ingredient": {
+        "item": "minecraft:iron_nugget"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "eanimod:bridle_basic_leather"
+  },
+  "seam": "immersive_tanning:strap"
+}

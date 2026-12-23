@@ -19,6 +19,8 @@ import com.otectus.immersivetanning.registry.ModTags;
 import com.otectus.immersivetanning.trait.HideTraitLoader;
 import com.otectus.immersivetanning.trait.TraitEffects;
 import com.otectus.immersivetanning.trait.TraitRef;
+import com.otectus.immersivetanning.compat.villager.TanningVillagerTrades;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -44,6 +46,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.village.VillagerTradesEvent;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -191,6 +194,19 @@ public final class CompatGameTests {
                 "Journeymen sell village leatherwork");
         h.assertTrue(offers(trades.get(5), villager, h).stream().filter(o -> o.getResult().is(Items.SADDLE) || o.getResult().is(Items.LEATHER_BOOTS)
                 || o.getResult().is(Items.LEATHER_HELMET)).allMatch(o -> LeatherworkData.has(o.getResult())), "Master offers are leatherwork too");
+
+        // SE-023: wrapping an upstream leatherworker offer must preserve specialPriceDiff (NeoForge 1.21.1 parity).
+        Int2ObjectOpenHashMap<List<VillagerTrades.ItemListing>> synthetic = new Int2ObjectOpenHashMap<>();
+        for (int tier = 1; tier <= 5; tier++) synthetic.put(tier, new ArrayList<>());
+        synthetic.get(3).add((trader, random) -> {
+            MerchantOffer base = new MerchantOffer(new ItemStack(Items.EMERALD, 6), new ItemStack(Items.LEATHER_BOOTS), 3, 10, 0.2F);
+            base.setSpecialPriceDiff(-3);
+            return base;
+        });
+        TanningVillagerTrades.onVillagerTrades(new VillagerTradesEvent(synthetic, VillagerProfession.LEATHERWORKER));
+        MerchantOffer wrapped = synthetic.get(3).get(0).getOffer(villager, h.getLevel().getRandom());
+        h.assertTrue(wrapped != null && LeatherworkData.has(wrapped.getResult()), "Wrapped leatherworker offer becomes village leatherwork");
+        h.assertTrue(wrapped.getSpecialPriceDiff() == -3, "Wrapped leatherworker offer preserves specialPriceDiff, got " + wrapped.getSpecialPriceDiff());
         h.succeed();
     }
 

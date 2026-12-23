@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "IMMERSIVE_TANNING_WORKING",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/otectus/immersivetanning/client/station/WorkArmPose",
+        "field": "WORKING_PROXY"
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "type": "immersive_tanning:leatherworking",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "iceandfire"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "iceandfire:armor_sapphire_helmet"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "iceandfire:dragonscales_sapphire"
+    }
+  ],
+  "leather": 1,
+  "auxiliary": [
+    {
+      "ingredient": {
+        "item": "iceandfire:dragonscales_sapphire"
+      },
+      "count": 5
+    }
+  ],
+  "result": {
+    "id": "iceandfire:armor_sapphire_helmet"
+  },
+  "seam": "immersive_tanning:helmet",
+  "replaces": [
+    "iceandfire:armor_sapphire_helmet"
+  ]
+}

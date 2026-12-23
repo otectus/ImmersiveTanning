@@ -1,0 +1,450 @@
+{
+  "block.tanners_rack.mount": {
+    "sounds": [
+      {
+        "name": "minecraft:item/armor/equip_leather1"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather2"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather3"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather4"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather5"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather6"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.mount"
+  },
+  "block.tanners_rack.scrape": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/scrape"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.scrape"
+  },
+  "block.tanners_rack.dried": {
+    "sounds": [
+      {
+        "name": "minecraft:step/cloth1",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:step/cloth2",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:step/cloth3",
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:step/cloth4",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.dried"
+  },
+  "block.tanners_vat.fill": {
+    "sounds": [
+      {
+        "name": "minecraft:item/bucket/empty1"
+      },
+      {
+        "name": "minecraft:item/bucket/empty2"
+      },
+      {
+        "name": "minecraft:item/bucket/empty3"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.fill"
+  },
+  "block.tanners_vat.bark": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:vat/bark"
+      },
+      {
+        "name": "immersive_tanning:vat/bark",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:vat/bark",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.bark"
+  },
+  "block.tanners_vat.hide": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/splash"
+      },
+      {
+        "name": "minecraft:liquid/splash2"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.hide"
+  },
+  "block.tanners_vat.bubble": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles1"
+      },
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles2"
+      },
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles3"
+      },
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles4"
+      },
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles5"
+      },
+      {
+        "name": "minecraft:ambient/underwater/additions/bubbles6"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.bubble"
+  },
+  "block.leatherworkers_bench.cut": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/cut"
+      },
+      {
+        "name": "immersive_tanning:bench/cut",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/cut",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.cut"
+  },
+  "block.leatherworkers_bench.stitch": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/leashknot/place1"
+      },
+      {
+        "name": "minecraft:entity/leashknot/place2"
+      },
+      {
+        "name": "minecraft:entity/leashknot/place3"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.stitch"
+  },
+  "block.leatherworkers_bench.finish": {
+    "sounds": [
+      {
+        "name": "minecraft:item/armor/equip_leather1"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather2"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather3"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather4"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather5"
+      },
+      {
+        "name": "minecraft:item/armor/equip_leather6"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.finish"
+  },
+  "item.tanners_knife.strip": {
+    "sounds": [
+      {
+        "name": "minecraft:item/axe/strip1"
+      },
+      {
+        "name": "minecraft:item/axe/strip2"
+      },
+      {
+        "name": "minecraft:item/axe/strip3"
+      },
+      {
+        "name": "minecraft:item/axe/strip4"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.knife.strip"
+  },
+  "item.awl.repair": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/leashknot/place1"
+      },
+      {
+        "name": "minecraft:entity/leashknot/place2"
+      },
+      {
+        "name": "minecraft:entity/leashknot/place3"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.awl.repair"
+  },
+  "ui.tanning.fail": {
+    "sounds": [
+      {
+        "name": "minecraft:random/click"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.fail"
+  },
+  "ui.tanning.timing_cue": {
+    "sounds": [
+      {
+        "name": "minecraft:random/click"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.cue"
+  },
+  "block.tanners_rack.scrape_rough": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/scrape_rough"
+      },
+      {
+        "name": "immersive_tanning:rack/scrape_rough",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/scrape_rough",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.scrape_rough"
+  },
+  "block.tanners_rack.lace": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/lace"
+      },
+      {
+        "name": "immersive_tanning:rack/lace",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/lace",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.lace"
+  },
+  "block.tanners_rack.seat": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/seat"
+      },
+      {
+        "name": "immersive_tanning:rack/seat",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/seat",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.seat"
+  },
+  "block.tanners_rack.burnish": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/burnish"
+      },
+      {
+        "name": "immersive_tanning:rack/burnish",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/burnish",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.burnish"
+  },
+  "block.tanners_rack.smooth": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/smooth"
+      },
+      {
+        "name": "immersive_tanning:rack/smooth",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/smooth",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.smooth"
+  },
+  "block.tanners_rack.wet_leather": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:rack/wet_leather"
+      },
+      {
+        "name": "immersive_tanning:rack/wet_leather",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:rack/wet_leather",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.rack.wet_leather"
+  },
+  "block.tanners_vat.pour": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:vat/pour"
+      },
+      {
+        "name": "immersive_tanning:vat/pour",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:vat/pour",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.pour"
+  },
+  "block.tanners_vat.sweep": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:vat/sweep"
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.sweep"
+  },
+  "block.tanners_vat.lift": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:vat/lift"
+      },
+      {
+        "name": "immersive_tanning:vat/lift",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:vat/lift",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.vat.lift"
+  },
+  "block.leatherworkers_bench.panel": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/panel"
+      },
+      {
+        "name": "immersive_tanning:bench/panel",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/panel",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.panel"
+  },
+  "block.leatherworkers_bench.needle": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/needle"
+      },
+      {
+        "name": "immersive_tanning:bench/needle",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/needle",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.needle"
+  },
+  "block.leatherworkers_bench.tighten": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/tighten"
+      },
+      {
+        "name": "immersive_tanning:bench/tighten",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/tighten",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.tighten"
+  },
+  "block.leatherworkers_bench.tie": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/tie"
+      },
+      {
+        "name": "immersive_tanning:bench/tie",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/tie",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.tie"
+  },
+  "block.leatherworkers_bench.page": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/page"
+      },
+      {
+        "name": "immersive_tanning:bench/page",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/page",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.page"
+  },
+  "block.leatherworkers_bench.loosen": {
+    "sounds": [
+      {
+        "name": "immersive_tanning:bench/loosen"
+      },
+      {
+        "name": "immersive_tanning:bench/loosen",
+        "pitch": 0.92
+      },
+      {
+        "name": "immersive_tanning:bench/loosen",
+        "pitch": 1.08
+      }
+    ],
+    "subtitle": "subtitles.immersive_tanning.bench.loosen"
+  }
+}

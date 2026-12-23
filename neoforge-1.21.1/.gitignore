@@ -1,0 +1,11 @@
+build/
+.gradle/
+Dependencies/
+run/
+run-*/
+run-server/
+run-gametest/
+logs/
+*.log
+*.iml
+.idea/

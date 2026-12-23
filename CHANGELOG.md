@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.2 - 2026-12-23
+
+### Added
+- **NeoForge 1.21.1 edition (`neoforge-1.21.1/`):** Added a native Minecraft 1.21.1 / NeoForge 21.1 build alongside Forge 1.20.1, covering all hands-on stations, structured leatherworking blueprints, data components, payload networking, optional JEI/Jade/Farmer's Delight/Ice and Fire/Genetic Animals integrations, and GameTests.
+
+### Fixed
+- **Workstation camera focus coordination and respawn cleanup (Forge 1.20.1):** Coordinates station camera ownership with `WorkstationFocusCoordinator` when present (safe no-op when absent) — acquiring focus on open, immediately aborting active focus or exit glides if preempted, releasing ownership when exit glides finish, lowering `CameraMixin` priority (`2100` -> `1500`), and yielding camera pose, FOV, view-bobbing, hand, crosshair, and block-highlight overrides while another focus owner holds the camera. Also resets station focus and closes any open focus screen on player respawn or dimension clone (`ClientPlayerNetworkEvent.Clone`).
+- **Command key in station working view (Forge 1.20.1):** Pressing the command key (`/`) while focused on a station now opens chat pre-filled with `/` without typing an extra trigger character.
+- **Leatherworker trade discounts (Forge 1.20.1):** Wrapping vanilla leatherworker armor and saddle offers into village-made leatherwork now preserves `specialPriceDiff` (matching NeoForge 1.21.1).
+
 ## 1.4.1 - 2026-12-20
 
 ### Fixed

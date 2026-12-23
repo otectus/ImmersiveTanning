@@ -1,0 +1,554 @@
+{
+  "schema_version": 1,
+  "panels": [
+    {
+      "id": "chamfron",
+      "group": "head",
+      "outline": [
+        [
+          0.24,
+          0.04
+        ],
+        [
+          0.76,
+          0.04
+        ],
+        [
+          0.94,
+          0.36
+        ],
+        [
+          0.84,
+          0.94
+        ],
+        [
+          0.5,
+          0.98
+        ],
+        [
+          0.16,
+          0.94
+        ],
+        [
+          0.06,
+          0.36
+        ]
+      ],
+      "size": [
+        0.22,
+        0.18
+      ],
+      "layout": [
+        0.25,
+        0.28
+      ],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "crinet",
+      "group": "neck",
+      "depends_on": [
+        "chamfron"
+      ],
+      "outline": [
+        [
+          0.18,
+          0.06
+        ],
+        [
+          0.82,
+          0.06
+        ],
+        [
+          0.96,
+          0.42
+        ],
+        [
+          0.92,
+          0.94
+        ],
+        [
+          0.08,
+          0.94
+        ],
+        [
+          0.04,
+          0.42
+        ]
+      ],
+      "size": [
+        0.32,
+        0.2
+      ],
+      "layout": [
+        0.72,
+        0.28
+      ],
+      "layout_rotation_deg": 0
+    },
+    {
+      "id": "flank_left",
+      "group": "body",
+      "depends_on": [
+        "crinet"
+      ],
+      "outline": [
+        [
+          0.06,
+          0.06
+        ],
+        [
+          0.94,
+          0.06
+        ],
+        [
+          0.94,
+          0.92
+        ],
+        [
+          0.76,
+          0.92
+        ],
+        [
+          0.64,
+          0.74
+        ],
+        [
+          0.4,
+          0.74
+        ],
+        [
+          0.24,
+          0.94
+        ],
+        [
+          0.06,
+          0.86
+        ]
+      ],
+      "size": [
+        0.28,
+        0.32
+      ],
+      "layout": [
+        0.28,
+        0.7
+      ],
+      "layout_rotation_deg": 15
+    },
+    {
+      "id": "flank_right",
+      "group": "body",
+      "depends_on": [
+        "crinet"
+      ],
+      "outline": [
+        [
+          0.06,
+          0.06
+        ],
+        [
+          0.94,
+          0.06
+        ],
+        [
+          0.94,
+          0.86
+        ],
+        [
+          0.76,
+          0.94
+        ],
+        [
+          0.6,
+          0.74
+        ],
+        [
+          0.36,
+          0.74
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          0.06,
+          0.92
+        ]
+      ],
+      "size": [
+        0.28,
+        0.32
+      ],
+      "layout": [
+        0.72,
+        0.7
+      ],
+      "layout_rotation_deg": -15
+    }
+  ],
+  "cuts": [
+    {
+      "id": "chamfron_cut",
+      "panel": "chamfron",
+      "path": [
+        [
+          0.24,
+          0.04
+        ],
+        [
+          0.76,
+          0.04
+        ],
+        [
+          0.94,
+          0.36
+        ],
+        [
+          0.84,
+          0.94
+        ],
+        [
+          0.5,
+          0.98
+        ],
+        [
+          0.16,
+          0.94
+        ],
+        [
+          0.06,
+          0.36
+        ],
+        [
+          0.24,
+          0.04
+        ]
+      ],
+      "tolerance": 0.045
+    },
+    {
+      "id": "crinet_cut",
+      "panel": "crinet",
+      "path": [
+        [
+          0.18,
+          0.06
+        ],
+        [
+          0.82,
+          0.06
+        ],
+        [
+          0.96,
+          0.42
+        ],
+        [
+          0.92,
+          0.94
+        ],
+        [
+          0.08,
+          0.94
+        ],
+        [
+          0.04,
+          0.42
+        ],
+        [
+          0.18,
+          0.06
+        ]
+      ],
+      "tolerance": 0.045
+    },
+    {
+      "id": "flank_left_cut",
+      "panel": "flank_left",
+      "path": [
+        [
+          0.06,
+          0.06
+        ],
+        [
+          0.94,
+          0.06
+        ],
+        [
+          0.94,
+          0.92
+        ],
+        [
+          0.76,
+          0.92
+        ],
+        [
+          0.64,
+          0.74
+        ],
+        [
+          0.4,
+          0.74
+        ],
+        [
+          0.24,
+          0.94
+        ],
+        [
+          0.06,
+          0.86
+        ],
+        [
+          0.06,
+          0.06
+        ]
+      ],
+      "tolerance": 0.045
+    },
+    {
+      "id": "flank_right_cut",
+      "panel": "flank_right",
+      "path": [
+        [
+          0.06,
+          0.06
+        ],
+        [
+          0.94,
+          0.06
+        ],
+        [
+          0.94,
+          0.86
+        ],
+        [
+          0.76,
+          0.94
+        ],
+        [
+          0.6,
+          0.74
+        ],
+        [
+          0.36,
+          0.74
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          0.06,
+          0.92
+        ],
+        [
+          0.06,
+          0.06
+        ]
+      ],
+      "tolerance": 0.045
+    }
+  ],
+  "assembly": [
+    {
+      "panel": "chamfron",
+      "anchor": "horse_form",
+      "target": [
+        0.5,
+        0.25
+      ],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "crinet",
+      "anchor": "horse_form",
+      "target": [
+        0.5,
+        0.46
+      ],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "flank_left",
+      "anchor": "horse_form",
+      "target": [
+        0.34,
+        0.73
+      ],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    },
+    {
+      "panel": "flank_right",
+      "anchor": "horse_form",
+      "target": [
+        0.66,
+        0.73
+      ],
+      "rotation_deg": 0,
+      "position_tolerance": 0.06,
+      "rotation_tolerance_deg": 18
+    }
+  ],
+  "joins": [
+    {
+      "id": "poll_seam",
+      "group": "neck",
+      "kind": "seam",
+      "a": {
+        "panel": "chamfron",
+        "path": [
+          [
+            0.2,
+            0.88
+          ],
+          [
+            0.8,
+            0.88
+          ]
+        ]
+      },
+      "b": {
+        "panel": "crinet",
+        "path": [
+          [
+            0.24,
+            0.12
+          ],
+          [
+            0.76,
+            0.12
+          ]
+        ]
+      },
+      "actions": 3,
+      "pull": {
+        "min": 0.16,
+        "ideal": 0.21,
+        "max": 0.28
+      }
+    },
+    {
+      "id": "collar_left",
+      "group": "body",
+      "kind": "seam",
+      "a": {
+        "panel": "crinet",
+        "path": [
+          [
+            0.14,
+            0.88
+          ],
+          [
+            0.46,
+            0.88
+          ]
+        ]
+      },
+      "b": {
+        "panel": "flank_left",
+        "path": [
+          [
+            0.58,
+            0.12
+          ],
+          [
+            0.92,
+            0.12
+          ]
+        ]
+      },
+      "actions": 3,
+      "pull": {
+        "min": 0.16,
+        "ideal": 0.21,
+        "max": 0.28
+      }
+    },
+    {
+      "id": "collar_right",
+      "group": "body",
+      "kind": "seam",
+      "a": {
+        "panel": "crinet",
+        "path": [
+          [
+            0.54,
+            0.88
+          ],
+          [
+            0.86,
+            0.88
+          ]
+        ]
+      },
+      "b": {
+        "panel": "flank_right",
+        "path": [
+          [
+            0.08,
+            0.12
+          ],
+          [
+            0.42,
+            0.12
+          ]
+        ]
+      },
+      "actions": 3,
+      "pull": {
+        "min": 0.16,
+        "ideal": 0.21,
+        "max": 0.28
+      }
+    },
+    {
+      "id": "spine",
+      "group": "body",
+      "kind": "seam",
+      "a": {
+        "panel": "flank_left",
+        "path": [
+          [
+            0.9,
+            0.2
+          ],
+          [
+            0.9,
+            0.82
+          ]
+        ]
+      },
+      "b": {
+        "panel": "flank_right",
+        "path": [
+          [
+            0.1,
+            0.2
+          ],
+          [
+            0.1,
+            0.82
+          ]
+        ]
+      },
+      "actions": 4,
+      "pull": {
+        "min": 0.17,
+        "ideal": 0.22,
+        "max": 0.29
+      }
+    }
+  ],
+  "quality_weights": {
+    "cutting": 0.3,
+    "assembly": 0.2,
+    "stitching": 0.5
+  },
+  "presentation": "immersive_tanning:horse_form"
+}

@@ -1,0 +1,12 @@
+{
+  "values": [
+    "minecraft:leather",
+    "immersive_tanning:binding_leather",
+    "#c:leathers",
+    {
+      "id": "#forge:leather",
+      "required": false
+    },
+    "#immersive_tanning:finished_leather"
+  ]
+}

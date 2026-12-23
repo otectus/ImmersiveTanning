@@ -51,6 +51,7 @@ import java.util.Optional;
  * to stationary mode for the rest of the session, with a notice.</p>
  */
 public final class StationFocus {
+    public static final String OWNER_ID = "immersive_tanning";
     private static final long KEEPALIVE_MS = 5000L;
     private static final double MAX_DISPLACEMENT = 1.25;
 
@@ -118,6 +119,7 @@ public final class StationFocus {
         }
         BlockEntity be = mc.level.getBlockEntity(p.pos());
         if (!(be instanceof StationBlockEntity)) return;
+        FocusCoordinatorBridge.acquire(OWNER_ID, StationFocus::forceAbortFocus);
         Session before = session;
         Pose held = before == null ? null : before.last;
         Pose current = held != null ? held : eyes(player, 1F, currentFov(mc));
@@ -156,10 +158,31 @@ public final class StationFocus {
             exitFrom = held;
             exitStart = Util.getMillis();
             exitSeconds = Math.min(0.3F, transition());
+        } else {
+            exitFrom = null;
+            FocusCoordinatorBridge.release(OWNER_ID);
         }
         if (mc.screen instanceof FocusScreen screen) screen.closeQuietly();
         FocusCursor.reset();
         WorkSounds.fade(s.pos);
+    }
+
+    /** Immediately aborts any active focus session or exit glide when preempted by another focus owner. */
+    public static void forceAbortFocus() {
+        Session s = session;
+        exitFrom = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (s != null) {
+            s.behavior.cancelGesture();
+            if (mc.getConnection() != null) {
+                send(WorkAction.RELEASE, 0, new int[0], new short[0], new short[0], null, null);
+            }
+            session = null;
+            WorkSounds.fade(s.pos);
+        }
+        if (mc.screen instanceof FocusScreen screen) screen.closeQuietly();
+        FocusCursor.reset();
+        PointerRay.invalidate();
     }
 
     public static boolean active() {
@@ -188,10 +211,16 @@ public final class StationFocus {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         Session s = session;
-        if (s == null) return;
+        if (s == null) {
+            if (exitFrom != null && progress(exitStart, exitSeconds) >= 1F) {
+                exitFrom = null;
+                FocusCoordinatorBridge.release(OWNER_ID);
+            }
+            return;
+        }
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) {
-            session = null;
+            reset();
             return;
         }
         Component why = interruption(s, mc, player);
@@ -304,6 +333,7 @@ public final class StationFocus {
             float t = progress(exitStart, exitSeconds);
             if (t >= 1F) {
                 exitFrom = null;
+                FocusCoordinatorBridge.release(OWNER_ID);
                 return null;
             }
             return lerp(exitFrom, eyes(player, partialTick, currentFov(mc)), ease(t));
@@ -336,6 +366,7 @@ public final class StationFocus {
 
     /** The camera really stood where focus put it last frame; if another mod moved it anyway, fall back to stationary. */
     public static void verifyCamera(Vec3 actual) {
+        if (FocusCoordinatorBridge.hasOtherOwner(OWNER_ID)) return;
         Session s = session;
         if (s == null || s.last == null || s.shot == null || s.stationary) return;
         if (actual.distanceTo(s.last.position()) > 0.05) {
@@ -482,8 +513,11 @@ public final class StationFocus {
     public static void reset() {
         session = null;
         exitFrom = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.screen instanceof FocusScreen screen) screen.closeQuietly();
         FocusCursor.reset();
         PointerRay.invalidate();
+        FocusCoordinatorBridge.release(OWNER_ID);
     }
 
     private StationFocus() {}

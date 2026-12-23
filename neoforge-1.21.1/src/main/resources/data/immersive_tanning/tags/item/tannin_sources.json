@@ -1,0 +1,17 @@
+{
+  "values": [
+    "immersive_tanning:bark",
+    {
+      "id": "#c:bark",
+      "required": false
+    },
+    {
+      "id": "#forge:bark",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:tree_bark",
+      "required": false
+    }
+  ]
+}

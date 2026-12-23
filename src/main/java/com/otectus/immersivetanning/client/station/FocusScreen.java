@@ -213,11 +213,12 @@ public final class FocusScreen extends Screen {
             if (minecraft.player != null) minecraft.setScreen(new InventoryScreen(minecraft.player));
             return true;
         }
-        if (minecraft.options.keyChat.matches(key, scan)) {
+        boolean command = minecraft.options.keyCommand.matches(key, scan);
+        if (command || minecraft.options.keyChat.matches(key, scan)) {
             if (pressing) release();
             // Not before the key's character has come and gone: chat would open with it typed.
             minecraft.tell(() -> {
-                if (minecraft.screen == this) minecraft.setScreen(new ChatScreen(""));
+                if (minecraft.screen == this) minecraft.setScreen(new ChatScreen(command ? "/" : ""));
             });
             return true;
         }

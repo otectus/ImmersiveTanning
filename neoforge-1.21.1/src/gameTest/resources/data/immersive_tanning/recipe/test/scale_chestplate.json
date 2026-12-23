@@ -1,0 +1,24 @@
+{
+  "type": "immersive_tanning:leatherworking",
+  "leather": 2,
+  "auxiliary": [
+    {
+      "ingredient": {
+        "item": "minecraft:prismarine_shard"
+      },
+      "count": 8
+    }
+  ],
+  "result": {
+    "id": "minecraft:diamond_chestplate",
+    "components": {
+      "minecraft:custom_data": {
+        "StandIn": 1
+      }
+    }
+  },
+  "seam": "immersive_tanning:chestplate",
+  "replaces": [
+    "minecraft:diamond_chestplate"
+  ]
+}

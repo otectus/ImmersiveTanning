@@ -75,6 +75,7 @@ public final class FocusEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFov(ViewportEvent.ComputeFov event) {
+        if (FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID)) return;
         if (!event.usedConfiguredFov()) return;
         double fov = StationFocus.fov(event.getFOV());
         if (fov != event.getFOV()) event.setFOV(fov);
@@ -82,7 +83,7 @@ public final class FocusEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (!StationFocus.ownsCamera()) return;
+        if (FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID) || !StationFocus.ownsCamera()) return;
         event.setYaw(event.getCamera().getYRot());
         event.setPitch(event.getCamera().getXRot());
         event.setRoll(0F);
@@ -90,17 +91,18 @@ public final class FocusEvents {
 
     @SubscribeEvent
     public static void onHand(RenderHandEvent event) {
-        if (StationFocus.active()) event.setCanceled(true);
+        if (!FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID) && StationFocus.active()) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onOverlay(RenderGuiOverlayEvent.Pre event) {
-        if (StationFocus.active() && event.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type()) event.setCanceled(true);
+        if (!FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID) && StationFocus.active()
+                && event.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type()) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onHighlight(RenderHighlightEvent.Block event) {
-        if (StationFocus.active()) event.setCanceled(true);
+        if (!FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID) && StationFocus.active()) event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -109,6 +111,12 @@ public final class FocusEvents {
             StationFocus.reset();
             ClientWork.clear();
         }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerClone(ClientPlayerNetworkEvent.Clone event) {
+        StationFocus.reset();
+        ClientWork.clear();
     }
 
     @SubscribeEvent

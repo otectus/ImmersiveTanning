@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.otectus.immersivetanning.mixin",
+  "plugin": "com.otectus.immersivetanning.mixin.TanningMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "IngredientMixin",
+    "ItemStackMixin",
+    "LivingEntityMixin",
+    "MerchantOfferAccessor",
+    "MobMixin"
+  ],
+  "client": [
+    "client.CameraMixin",
+    "client.GameRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

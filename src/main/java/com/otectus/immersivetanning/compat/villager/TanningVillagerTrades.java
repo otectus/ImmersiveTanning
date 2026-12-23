@@ -116,8 +116,10 @@ public final class TanningVillagerTrades {
             if (LeatherworkData.has(result) || !(EquipmentSeams.isLeatherArmor(result) || result.getItem() instanceof SaddleItem)) return offer;
             ItemStack made = VillageLeatherwork.make(result.copy(), VillageLeatherwork.finish(random), VillageLeatherwork.score(random),
                     VillageLeatherwork.score(random), null, crafter(trader));
-            return new MerchantOffer(offer.getBaseCostA(), offer.getCostB(), made, offer.getUses(), offer.getMaxUses(), offer.getXp(),
-                    offer.getPriceMultiplier(), offer.getDemand());
+            MerchantOffer rebuilt = new MerchantOffer(offer.getBaseCostA(), offer.getCostB(), made, offer.getUses(), offer.getMaxUses(),
+                    offer.getXp(), offer.getPriceMultiplier(), offer.getDemand());
+            rebuilt.setSpecialPriceDiff(offer.getSpecialPriceDiff());
+            return rebuilt;
         };
     }
 
