@@ -45,28 +45,40 @@ public final class BindingLeather {
         }
         if (!found || !available()) return null;
         List<ItemStack> out = new ArrayList<>(stacks.length);
-        boolean binding = false;
         for (ItemStack stack : stacks) {
-            ItemStack next = stack.is(Items.LEATHER) ? new ItemStack(ModItems.BINDING_LEATHER.get(), stack.getCount()) : stack;
-            if (next.is(ModItems.BINDING_LEATHER.get())) {
-                if (binding) continue;
-                binding = true;
-            }
+            ItemStack next = stack.is(Items.LEATHER) ? replace(stack) : stack;
+            if (next.is(ModItems.BINDING_LEATHER.get()) && hasEquivalent(out, next)) continue;
             out.add(next);
         }
         return out.toArray(ItemStack[]::new);
     }
 
-    /** The stack itself, or Binding Leather in its place if it is vanilla leather. */
+    private static boolean hasEquivalent(List<ItemStack> list, ItemStack candidate) {
+        for (ItemStack existing : list) {
+            if (existing.getCount() == candidate.getCount() && ItemStack.isSameItemSameTags(existing, candidate)) return true;
+        }
+        return false;
+    }
+
+    /** The stack itself, or Binding Leather in its place if it is vanilla leather (preserving count, NBT and Forge caps). */
     public static ItemStack replace(ItemStack stack) {
         if (!stack.is(Items.LEATHER) || !available()) return stack;
-        ItemStack out = new ItemStack(ModItems.BINDING_LEATHER.get(), stack.getCount());
-        if (stack.getTag() != null) out.setTag(stack.getTag().copy());
+        CompoundTag saved = stack.save(new CompoundTag());
+        CompoundTag copy = new CompoundTag();
+        if (saved.contains("tag")) copy.put("tag", saved.get("tag").copy());
+        if (saved.contains("ForgeCaps")) copy.put("ForgeCaps", saved.get("ForgeCaps").copy());
+        copy.putString("id", net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(ModItems.BINDING_LEATHER.get()).toString());
+        copy.putByte("Count", (byte) stack.getCount());
+        ItemStack out = ItemStack.of(copy);
+        out.setCount(stack.getCount());
         return out;
     }
 
     /** A villager or wandering-trader listing whose offers ask for or pay Binding Leather instead of vanilla leather. */
     public static VillagerTrades.ItemListing trade(VillagerTrades.ItemListing listing) {
+        if ("com.aetherianartificer.townstead.profession.DataDrivenTrades$DataDrivenListing".equals(listing.getClass().getName())) {
+            return listing;
+        }
         return (trader, random) -> {
             MerchantOffer offer = listing.getOffer(trader, random);
             if (offer == null || !ServerConfig.get(ServerConfig.REPLACE_LEATHER_IN_TRADES)) return offer;

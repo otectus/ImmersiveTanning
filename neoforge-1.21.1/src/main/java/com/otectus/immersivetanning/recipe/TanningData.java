@@ -40,23 +40,26 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Immutable server-side snapshot of the active leatherworking recipes and the crafting recipes they replaced. Rebuilt
  * after every datapack reload once tags are bound (never during gameplay); gameplay code only reads {@link #current()}.
  *
- * <p>Automatic detection is conservative: a crafting recipe is routed through the bench only when its unstackable
- * result is leather armor or in {@code #immersive_tanning:leatherwork_equipment}, at least one ingredient is wholly
- * leather, and no ingredient is itself equipment. Everything else is left alone.</p>
+ * <p>Automatic detection is conservative: a vanilla {@link ShapedRecipe} or {@link ShapelessRecipe} is routed through
+ * the bench only when its unstackable result is leather armor or in {@code #immersive_tanning:leatherwork_equipment},
+ * at least one ingredient is wholly leather, every non-leather ingredient resolves to real items, and no ingredient is
+ * itself existing equipment. Custom dynamic serializers and equipment upgrades stay on the crafting table.</p>
  *
  * <p>Explicit replacement is narrower still: a bench recipe that names crafting recipes in {@code replaces} disables
  * each one only while replacement is enabled, the bench recipe is active and can be made (every auxiliary matches an
- * item), the named recipe is a loaded crafting recipe making the same item, and neither blacklist protects it. Every
- * refusal is a note in {@code /immersive_tanning report}.</p>
+ * item), the named recipe is a loaded crafting recipe making the same item variant, and neither blacklist protects it.
+ * Every decision is recorded in {@code /immersive_tanning report}.</p>
  */
 public final class TanningData {
-    private static final TanningData EMPTY = new TanningData(List.of(), Map.of(), List.of(), 0);
+    private static final TanningData EMPTY = new TanningData(
+            List.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), 0);
     private static volatile TanningData current = EMPTY;
     private static volatile boolean dirty = true;
     /** Counts datapack loads (see {@link #reloadMarker()}); the loaded recipes are kept once per load. */
@@ -68,10 +71,25 @@ public final class TanningData {
     private final Map<ResourceLocation, LeatherworkingRecipe> byId;
     private final Map<Item, List<LeatherworkingRecipe>> byResult;
     private final Map<ResourceLocation, Item> suppressed;
+    private final Map<ResourceLocation, String> suppressedReasons;
+    private final Map<ResourceLocation, String> keptRecipes;
+    private final Map<ResourceLocation, String> rewrittenBinding;
+    private final Map<ResourceLocation, String> unsupportedBinding;
+    private final Map<ResourceLocation, String> disabledBench;
     private final List<String> notes;
     private final int bindingResults;
 
-    private TanningData(List<LeatherworkingRecipe> recipes, Map<ResourceLocation, Item> suppressed, List<String> notes, int bindingResults) {
+    private TanningData(
+            List<LeatherworkingRecipe> recipes,
+            Map<ResourceLocation, Item> suppressed,
+            Map<ResourceLocation, String> suppressedReasons,
+            Map<ResourceLocation, String> keptRecipes,
+            Map<ResourceLocation, String> rewrittenBinding,
+            Map<ResourceLocation, String> unsupportedBinding,
+            Map<ResourceLocation, String> disabledBench,
+            List<String> notes,
+            int bindingResults
+    ) {
         Map<ResourceLocation, LeatherworkingRecipe> ids = new LinkedHashMap<>();
         Map<Item, List<LeatherworkingRecipe>> results = new HashMap<>();
         for (LeatherworkingRecipe r : recipes) {
@@ -82,6 +100,11 @@ public final class TanningData {
         this.byId = Map.copyOf(ids);
         this.byResult = Map.copyOf(results);
         this.suppressed = Map.copyOf(suppressed);
+        this.suppressedReasons = Map.copyOf(suppressedReasons);
+        this.keptRecipes = Map.copyOf(keptRecipes);
+        this.rewrittenBinding = Map.copyOf(rewrittenBinding);
+        this.unsupportedBinding = Map.copyOf(unsupportedBinding);
+        this.disabledBench = Map.copyOf(disabledBench);
         this.notes = List.copyOf(notes);
         this.bindingResults = bindingResults;
     }
@@ -100,6 +123,13 @@ public final class TanningData {
     public List<LeatherworkingRecipe> recipesProducing(Item item) { return byResult.getOrDefault(item, List.of()); }
     /** Disabled crafting recipe ids and the item each one produced. */
     public Map<ResourceLocation, Item> suppressedRecipes() { return suppressed; }
+    public Map<ResourceLocation, String> suppressedReasons() { return suppressedReasons; }
+    public Map<ResourceLocation, String> keptRecipes() { return keptRecipes; }
+    public Map<ResourceLocation, String> rewrittenBinding() { return rewrittenBinding; }
+    public Map<ResourceLocation, String> unsupportedBinding() { return unsupportedBinding; }
+    public Map<ResourceLocation, String> disabledBenchRecipes() { return disabledBench; }
+    @Nullable
+    public String disabledBenchReason(@Nullable ResourceLocation id) { return id == null ? null : disabledBench.get(id); }
     public List<String> notes() { return notes; }
     /** Recipes that made vanilla leather and now make Binding Leather. */
     public int bindingResults() { return bindingResults; }
@@ -116,7 +146,10 @@ public final class TanningData {
      * recipe manager rather than from the copy kept since the last load.
      */
     public static PreparableReloadListener reloadMarker() {
-        return (ResourceManagerReloadListener) resources -> reloadGeneration++;
+        return (ResourceManagerReloadListener) resources -> {
+            reloadGeneration++;
+            dirty = true;
+        };
     }
 
     /** Rebuilds from the recipes the datapacks loaded and the current tags and config, then rewrites the recipe manager. */
@@ -125,8 +158,14 @@ public final class TanningData {
         RecipeManager manager = server.getRecipeManager();
         RegistryAccess access = server.registryAccess();
         List<String> notes = new ArrayList<>();
+        Map<ResourceLocation, String> rewrittenBinding = new LinkedHashMap<>();
+        Map<ResourceLocation, String> unsupportedBinding = new LinkedHashMap<>();
+        Map<ResourceLocation, String> suppressedReasons = new LinkedHashMap<>();
+        Map<ResourceLocation, String> keptRecipes = new LinkedHashMap<>();
+        Map<ResourceLocation, String> disabledBench = new LinkedHashMap<>();
         Set<String> recipeBlacklist = new HashSet<>(ServerConfig.list(ServerConfig.RECIPE_BLACKLIST));
         Set<String> modBlacklist = new HashSet<>(ServerConfig.list(ServerConfig.MOD_BLACKLIST));
+        boolean replaceEnabled = ServerConfig.get(ServerConfig.REPLACE_LEATHER_EQUIPMENT_RECIPES);
         if (pristine == null || pristineGeneration != reloadGeneration) {
             pristine = List.copyOf(manager.getRecipes());
             pristineGeneration = reloadGeneration;
@@ -149,29 +188,51 @@ public final class TanningData {
             if (rebuilt != null) {
                 all.set(i, new RecipeHolder<>(holder.id(), rebuilt));
                 bindingResults++;
+                rewrittenBinding.put(holder.id(), r.getClass().getSimpleName());
             } else {
+                unsupportedBinding.put(holder.id(), r.getClass().getSimpleName());
                 notes.add("Recipe " + holder.id() + " (" + r.getClass().getSimpleName() + ") makes vanilla leather and could not be converted");
             }
         }
 
-        // 1. Explicit recipes; stale automatic recipes from an earlier pass are dropped.
+        // 1. Explicit recipes; stale automatic recipes and unmakeable empty-tag bench recipes are dropped.
         Set<ResourceLocation> removed = new HashSet<>();
         List<LeatherworkingRecipe> active = new ArrayList<>();
         Set<Item> explicitResults = new HashSet<>();
+        Set<ResourceLocation> usedIds = new HashSet<>();
         for (RecipeHolder<?> holder : all) {
             if (!(holder.value() instanceof LeatherworkingRecipe lr)) continue;
             lr.setId(holder.id());
             if (lr.isAuto()) {
                 removed.add(holder.id());
-            } else if (lr.result().is(ModTags.NON_LEATHERWORK_EQUIPMENT) || modBlacklist.contains(namespace(lr.resultItem()))) {
+                continue;
+            }
+            String unmakeableReason = unmakeable(lr);
+            if (lr.result().is(ModTags.NON_LEATHERWORK_EQUIPMENT) || modBlacklist.contains(namespace(lr.resultItem()))) {
                 removed.add(holder.id());
+                disabledBench.put(holder.id(), "result is excluded from leatherworking");
                 notes.add("Disabled " + holder.id() + ": result is excluded from leatherworking");
             } else if (GeneticAnimals.owns(lr.resultItem()) && !GeneticAnimals.tackAtBench()) {
                 removed.add(holder.id());
+                disabledBench.put(holder.id(), "Genetic Animals tack keeps its own recipes (compat.geneticAnimals)");
                 notes.add("Disabled " + holder.id() + ": Genetic Animals tack keeps its own recipes (compat.geneticAnimals)");
+            } else if (unmakeableReason != null) {
+                removed.add(holder.id());
+                disabledBench.put(holder.id(), unmakeableReason);
+                if (!lr.replaces().isEmpty()) {
+                    if (replaceEnabled) {
+                        notes.add("Kept the crafting recipes " + holder.id() + " replaces: " + unmakeableReason);
+                    }
+                    for (ResourceLocation rep : lr.replaces()) {
+                        keptRecipes.put(rep, "named by unmakeable " + holder.id() + ": " + unmakeableReason);
+                    }
+                } else {
+                    notes.add("Disabled " + holder.id() + ": " + unmakeableReason);
+                }
             } else {
                 active.add(lr);
                 explicitResults.add(lr.resultItem());
+                usedIds.add(holder.id());
             }
         }
 
@@ -186,8 +247,9 @@ public final class TanningData {
         }
         crafting.sort(Comparator.comparing(h -> h.id().toString()));
         Map<ResourceLocation, Integer> leatherSlotsByRecipe = new HashMap<>();
+        Map<ResourceLocation, ResourceLocation> autoCounterpartBySource = new HashMap<>();
+        Map<String, ResourceLocation> autoIdBySignature = new HashMap<>();
         List<LeatherworkingRecipe> auto = new ArrayList<>();
-        Set<Item> autoResults = new HashSet<>();
         for (RecipeHolder<CraftingRecipe> holder : crafting) {
             CraftingRecipe recipe = holder.value();
             try {
@@ -196,22 +258,45 @@ public final class TanningData {
                 if (result.isEmpty()) continue;
                 int leatherSlots = countLeather(recipe.getIngredients());
                 if (leatherSlots > 0) leatherSlotsByRecipe.put(holder.id(), leatherSlots);
-                if (!ServerConfig.get(ServerConfig.AUTO_DETECT_LEATHER_EQUIPMENT) || leatherSlots == 0) continue;
-                if (explicitResults.contains(result.getItem()) || autoResults.contains(result.getItem())) continue;
-                if (recipeBlacklist.contains(holder.id().toString()) || modBlacklist.contains(namespace(result.getItem()))) continue;
-                if (GeneticAnimals.owns(result.getItem()) && !GeneticAnimals.tackAtBench()) continue;
-                LeatherworkingRecipe detected = detect(holder.id(), recipe, result, notes);
+                if (leatherSlots == 0) continue;
+                if (!ServerConfig.get(ServerConfig.AUTO_DETECT_LEATHER_EQUIPMENT)) {
+                    if (isCandidate(result) && !explicitResults.contains(result.getItem())) {
+                        keptRecipes.putIfAbsent(holder.id(), "autoDetectLeatherEquipment is false");
+                    }
+                    continue;
+                }
+                if (explicitResults.contains(result.getItem())) continue;
+                if (recipeBlacklist.contains(holder.id().toString())) {
+                    if (isCandidate(result)) keptRecipes.put(holder.id(), "in recipeBlacklist");
+                    continue;
+                }
+                if (modBlacklist.contains(namespace(result.getItem()))) {
+                    if (isCandidate(result)) keptRecipes.put(holder.id(), "mod is in modBlacklist");
+                    continue;
+                }
+                if (GeneticAnimals.owns(result.getItem()) && !GeneticAnimals.tackAtBench()) {
+                    keptRecipes.put(holder.id(), "Genetic Animals tackAtBench is false");
+                    continue;
+                }
+                LeatherworkingRecipe detected = detect(holder.id(), recipe, result, notes, usedIds, keptRecipes);
                 if (detected == null) continue;
+                String sig = variantSignature(detected);
+                ResourceLocation existingAuto = autoIdBySignature.get(sig);
+                if (existingAuto != null) {
+                    autoCounterpartBySource.put(holder.id(), existingAuto);
+                    continue;
+                }
+                autoIdBySignature.put(sig, detected.getId());
+                autoCounterpartBySource.put(holder.id(), detected.getId());
+                usedIds.add(detected.getId());
                 auto.add(detected);
-                autoResults.add(result.getItem());
             } catch (RuntimeException e) {
                 ImmersiveTanning.LOGGER.debug("Could not analyse recipe {}: {}", holder.id(), e.toString());
             }
         }
         active.addAll(auto);
 
-        // 3. Seams and work patterns travel with each recipe to the client. A pattern that cannot be used is one
-        // warning per recipe and reload, naming what it falls back to; the recipe itself always stays usable.
+        // 3. Seams and work patterns travel with each recipe to the client.
         for (LeatherworkingRecipe r : active) {
             ResourceLocation seam = r.explicitSeam() != null ? r.explicitSeam() : EquipmentSeams.classify(r.result());
             r.resolveSeam(seam);
@@ -226,40 +311,86 @@ public final class TanningData {
             r.resolvePattern(resolution.pattern());
         }
 
-        // 4. Disable crafting recipes of leather results the bench now makes.
-        Map<ResourceLocation, Item> suppressed = new HashMap<>();
-        if (ServerConfig.get(ServerConfig.REPLACE_LEATHER_EQUIPMENT_RECIPES)) {
-            Set<Item> benchResults = new HashSet<>();
-            active.forEach(r -> benchResults.add(r.resultItem()));
+        // 4. Disable crafting recipes for which a valid, reachable, materially equivalent bench path exists.
+        Map<ResourceLocation, Item> suppressed = new LinkedHashMap<>();
+        if (replaceEnabled) {
+            Map<Item, List<LeatherworkingRecipe>> explicitByResult = new HashMap<>();
+            for (LeatherworkingRecipe r : active) {
+                if (!r.isAuto()) {
+                    explicitByResult.computeIfAbsent(r.resultItem(), k -> new ArrayList<>()).add(r);
+                }
+            }
             for (RecipeHolder<CraftingRecipe> holder : crafting) {
-                if (recipeBlacklist.contains(holder.id().toString()) || !leatherSlotsByRecipe.containsKey(holder.id())) continue;
+                if (!leatherSlotsByRecipe.containsKey(holder.id())) continue;
                 ItemStack result;
                 try {
                     result = holder.value().getResultItem(access);
                 } catch (RuntimeException e) {
                     continue;
                 }
-                if (result.isEmpty() || !benchResults.contains(result.getItem())) continue;
-                if (modBlacklist.contains(namespace(result.getItem()))) continue;
-                suppressed.put(holder.id(), result.getItem());
+                if (result.isEmpty()) continue;
+                if (recipeBlacklist.contains(holder.id().toString())) {
+                    if (isCandidate(result)) keptRecipes.putIfAbsent(holder.id(), "in recipeBlacklist");
+                    continue;
+                }
+                if (modBlacklist.contains(namespace(result.getItem()))) {
+                    if (isCandidate(result)) keptRecipes.putIfAbsent(holder.id(), "mod is in modBlacklist");
+                    continue;
+                }
+                ResourceLocation autoId = autoCounterpartBySource.get(holder.id());
+                if (autoId != null) {
+                    suppressed.put(holder.id(), result.getItem());
+                    suppressedReasons.put(holder.id(), "routed to bench as " + autoId);
+                    continue;
+                }
+                List<LeatherworkingRecipe> explicitCandidates = explicitByResult.get(result.getItem());
+                if (explicitCandidates == null || explicitCandidates.isEmpty()) continue;
+                if (!isStandardReplaceableCrafting(holder.value(), result)) {
+                    keptRecipes.putIfAbsent(holder.id(), "non-standard or equipment-upgrading crafting recipe");
+                    continue;
+                }
+                LeatherworkingRecipe matchingExplicit = null;
+                for (LeatherworkingRecipe cand : explicitCandidates) {
+                    if (sameResultVariant(cand.result(), result)) {
+                        matchingExplicit = cand;
+                        break;
+                    }
+                }
+                if (matchingExplicit != null) {
+                    suppressed.put(holder.id(), result.getItem());
+                    suppressedReasons.put(holder.id(), "replaced by explicit bench recipe " + matchingExplicit.getId());
+                } else {
+                    keptRecipes.putIfAbsent(holder.id(), "result variant differs from active bench recipes");
+                }
             }
             // 4b. Crafting recipes an active bench recipe names in "replaces".
             for (LeatherworkingRecipe r : active) {
                 if (r.replaces().isEmpty()) continue;
-                String unmakeable = unmakeable(r);
-                if (unmakeable != null) {
-                    notes.add("Kept the crafting recipes " + r.getId() + " replaces: " + unmakeable);
-                    continue;
-                }
                 for (ResourceLocation id : r.replaces()) {
                     String refusal = replacementRefusal(r, id, loaded.get(id), recipeBlacklist, modBlacklist, access);
-                    if (refusal != null) notes.add("Kept " + id + " (named by " + r.getId() + "): " + refusal);
-                    else suppressed.put(id, r.resultItem());
+                    if (refusal != null) {
+                        notes.add("Kept " + id + " (named by " + r.getId() + "): " + refusal);
+                        keptRecipes.put(id, "named by " + r.getId() + ": " + refusal);
+                    } else {
+                        suppressed.put(id, r.resultItem());
+                        suppressedReasons.put(id, "explicitly replaced by " + r.getId());
+                    }
+                }
+            }
+        } else {
+            for (RecipeHolder<CraftingRecipe> holder : crafting) {
+                if (leatherSlotsByRecipe.containsKey(holder.id())) {
+                    try {
+                        ItemStack res = holder.value().getResultItem(access);
+                        if (!res.isEmpty() && isCandidate(res)) {
+                            keptRecipes.putIfAbsent(holder.id(), "replaceLeatherEquipmentRecipes is false");
+                        }
+                    } catch (RuntimeException ignored) {}
                 }
             }
         }
 
-        // 5. Rewrite the recipe manager: remove disabled and stale entries, add the automatic recipes.
+        // 5. Rewrite the recipe manager atomically: remove disabled and stale entries, add the automatic recipes.
         List<RecipeHolder<?>> next = new ArrayList<>(all.size() + auto.size());
         for (RecipeHolder<?> holder : all) {
             if (!removed.contains(holder.id()) && !suppressed.containsKey(holder.id())) next.add(holder);
@@ -267,7 +398,8 @@ public final class TanningData {
         for (LeatherworkingRecipe r : auto) next.add(new RecipeHolder<>(r.getId(), r));
         manager.replaceRecipes(next);
 
-        TanningData data = new TanningData(active, suppressed, notes, bindingResults);
+        TanningData data = new TanningData(
+                active, suppressed, suppressedReasons, keptRecipes, rewrittenBinding, unsupportedBinding, disabledBench, notes, bindingResults);
         current = data;
         dirty = false;
         notes.forEach(n -> ImmersiveTanning.LOGGER.debug("Immersive Tanning: {}", n));
@@ -304,6 +436,9 @@ public final class TanningData {
             return "it makes " + (made == null || made.isEmpty() ? "nothing" : BuiltInRegistries.ITEM.getKey(made.getItem()))
                     + ", not " + BuiltInRegistries.ITEM.getKey(bench.resultItem());
         }
+        if (made.getCount() != bench.result().getCount()) {
+            return "it makes " + made.getCount() + ", not " + bench.result().getCount();
+        }
         if (modBlacklist.contains(namespace(made.getItem()))) return "its mod is in modBlacklist";
         return null;
     }
@@ -315,17 +450,74 @@ public final class TanningData {
      */
     @Nullable
     public static LeatherworkingRecipe detect(ResourceLocation recipeId, CraftingRecipe recipe, ItemStack result, List<String> notes) {
+        return detect(recipeId, recipe, result, notes, Set.of(), new HashMap<>());
+    }
+
+    @Nullable
+    public static LeatherworkingRecipe detect(
+            ResourceLocation recipeId,
+            CraftingRecipe recipe,
+            ItemStack result,
+            List<String> notes,
+            Set<ResourceLocation> usedIds,
+            Map<ResourceLocation, String> keptRecipes
+    ) {
         if (!isCandidate(result)) return null;
+        if (result.getCount() != 1) {
+            keptRecipes.put(recipeId, "produces multiple items (" + result.getCount() + ")");
+            return null;
+        }
         int leatherSlots = countLeather(recipe.getIngredients());
         if (leatherSlots == 0) return null;
+        Class<?> cls = recipe.getClass();
+        if (cls != ShapedRecipe.class && cls != ShapelessRecipe.class) {
+            notes.add("Skipped " + recipeId + ": custom crafting recipe (" + cls.getSimpleName() + ")");
+            keptRecipes.put(recipeId, "custom crafting serializer (" + cls.getSimpleName() + ")");
+            return null;
+        }
         List<AuxiliaryIngredient> aux = auxiliaries(recipe.getIngredients());
         if (aux == null) {
-            notes.add("Skipped " + recipeId + ": uses equipment as an ingredient");
+            String reason = hasEmptyIngredient(recipe.getIngredients())
+                    ? "ingredient matches no item"
+                    : "uses equipment as an ingredient";
+            notes.add("Skipped " + recipeId + ": " + reason);
+            keptRecipes.put(recipeId, reason);
             return null;
         }
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(result.getItem());
-        ResourceLocation id = ImmersiveTanning.id("auto/" + itemId.getNamespace() + "/" + itemId.getPath());
+        ResourceLocation baseId = ImmersiveTanning.id("auto/" + itemId.getNamespace() + "/" + itemId.getPath());
+        ResourceLocation id = baseId;
+        if (usedIds.contains(id)) {
+            String suffix = recipeId.getNamespace() + "_" + recipeId.getPath().replace('/', '_');
+            id = ImmersiveTanning.id("auto/" + itemId.getNamespace() + "/" + itemId.getPath() + "__" + suffix);
+            int seq = 2;
+            while (usedIds.contains(id)) {
+                id = ImmersiveTanning.id("auto/" + itemId.getNamespace() + "/" + itemId.getPath() + "__" + suffix + "_" + (seq++));
+            }
+        }
         return new LeatherworkingRecipe(id, leatherSlots, aux, result.copyWithCount(1), null, true, recipeId);
+    }
+
+    private static boolean isStandardReplaceableCrafting(CraftingRecipe recipe, ItemStack result) {
+        if (recipe.isSpecial() || result.getCount() != 1) return false;
+        Class<?> cls = recipe.getClass();
+        if (cls != ShapedRecipe.class && cls != ShapelessRecipe.class) return false;
+        return auxiliaries(recipe.getIngredients()) != null;
+    }
+
+    private static boolean sameResultVariant(ItemStack benchResult, ItemStack craftingResult) {
+        return ItemStack.isSameItemSameComponents(benchResult, craftingResult);
+    }
+
+    private static String variantSignature(LeatherworkingRecipe r) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(BuiltInRegistries.ITEM.getKey(r.resultItem())).append('|')
+                .append(r.result().getComponentsPatch()).append('|')
+                .append(r.leather()).append('|');
+        for (AuxiliaryIngredient a : r.auxiliary()) {
+            sb.append(ingredientKey(a.ingredient())).append('x').append(a.count()).append(';');
+        }
+        return sb.toString();
     }
 
     /**
@@ -374,16 +566,51 @@ public final class TanningData {
         if (ingredient.isEmpty()) return false;
         ItemStack[] items = ingredient.getItems();
         if (items.length == 0) return false;
+        int real = 0;
         for (ItemStack s : items) {
+            if (s.isEmpty() || s.is(Items.BARRIER)) return false;
             if (!s.is(ModTags.LEATHER_INGREDIENTS)) return false;
+            real++;
         }
-        return true;
+        return real > 0;
+    }
+
+    private static boolean hasEmptyIngredient(List<Ingredient> ingredients) {
+        for (Ingredient ingredient : ingredients) {
+            if (ingredient.isEmpty()) continue;
+            boolean any = false;
+            for (ItemStack s : ingredient.getItems()) {
+                if (!s.isEmpty() && !s.is(Items.BARRIER)) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) return true;
+        }
+        return false;
+    }
+
+    private static String ingredientKey(Ingredient ingredient) {
+        StringBuilder key = new StringBuilder(ingredient.getClass().getName()).append(':');
+        if (ingredient.isCustom()) {
+            Object custom = ingredient.getCustomIngredient();
+            if (custom != null) {
+                key.append(custom.getClass().getName()).append('#').append(Objects.hashCode(custom)).append(':');
+            }
+        }
+        for (ItemStack s : ingredient.getItems()) {
+            if (s.isEmpty() || s.is(Items.BARRIER)) continue;
+            key.append(BuiltInRegistries.ITEM.getKey(s.getItem()))
+                    .append('#').append(s.getCount())
+                    .append('@').append(s.getComponentsPatch())
+                    .append(',');
+        }
+        return key.toString();
     }
 
     /**
-     * The non-leather ingredients grouped by identity, or null if one of them is equipment (every item it accepts is
-     * damageable: an upgrade of an existing piece). A tag that merely contains a damageable item among others, such as
-     * a modpack's {@code #minecraft:arrows}, is not equipment.
+     * The non-leather ingredients grouped by predicate identity, or null if any ingredient resolves to no items or is
+     * itself equipment (every item it accepts is damageable or leatherwork equipment: an upgrade of an existing piece).
      */
     @Nullable
     static List<AuxiliaryIngredient> auxiliaries(List<Ingredient> ingredients) {
@@ -394,14 +621,16 @@ public final class TanningData {
             ItemStack[] items = ingredient.getItems();
             if (items.length == 0) return null;
             boolean equipment = true;
-            StringBuilder key = new StringBuilder();
+            int real = 0;
             for (ItemStack s : items) {
-                equipment &= s.isDamageableItem();
-                key.append(BuiltInRegistries.ITEM.getKey(s.getItem())).append(',');
+                if (s.isEmpty() || s.is(Items.BARRIER)) continue;
+                real++;
+                equipment &= (s.isDamageableItem() || isCandidate(s));
             }
-            if (equipment) return null;
-            byKey.putIfAbsent(key.toString(), ingredient);
-            counts.merge(key.toString(), 1, Integer::sum);
+            if (real == 0 || equipment) return null;
+            String key = ingredientKey(ingredient);
+            byKey.putIfAbsent(key, ingredient);
+            counts.merge(key, 1, Integer::sum);
         }
         List<AuxiliaryIngredient> out = new ArrayList<>();
         byKey.forEach((k, ingredient) -> out.add(new AuxiliaryIngredient(ingredient, counts.get(k))));

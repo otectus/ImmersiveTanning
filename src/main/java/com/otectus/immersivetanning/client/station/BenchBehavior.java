@@ -47,6 +47,8 @@ public final class BenchBehavior extends StationBehavior {
     private Gesture gesture;
     private float wx = 0.5F;
     private float wy = 0.5F;
+    private float visWx = 0.5F;
+    private float visWy = 0.5F;
     private boolean onPlane;
     private int carried = -1;
     private float carryX;
@@ -59,6 +61,7 @@ public final class BenchBehavior extends StationBehavior {
     private int releasedStitch = -1;
     private long releasedMs;
     private boolean bookOpen;
+    private boolean offersRequested;
     private final PatternBook book = new PatternBook();
     private final List<Hud.Button> buttons = new ArrayList<>();
     @Nullable
@@ -300,6 +303,10 @@ public final class BenchBehavior extends StationBehavior {
             wx = nx;
             wy = ny;
         }
+        float smooth = Mth.clamp((float) (double) ClientConfig.get(ClientConfig.TOOL_SMOOTHING), 0F, 0.9F);
+        float alpha = 1F - smooth;
+        visWx = smooth <= 0.001F ? wx : Mth.lerp(alpha, visWx, wx);
+        visWy = smooth <= 0.001F ? wy : Mth.lerp(alpha, visWy, wy);
         if (down) gesture.move(wx, wy);
         if (tool == Tool.PANEL) {
             carryX = Mth.clamp(wx - grabX, 0F, 1F);
@@ -642,9 +649,15 @@ public final class BenchBehavior extends StationBehavior {
 
     @Override
     public void tick() {
-        if (job() != null) bookOpen = false;
-        if (result != null && System.currentTimeMillis() - resultMs > ClientConfig.get(ClientConfig.FEEDBACK_LABEL_MS) + 3000L) result = null;
         LeatherworkJob job = job();
+        if (job != null) {
+            bookOpen = false;
+            if (session.operator && job.kind() == LeatherworkJob.Kind.CRAFT && !offersRequested && !book.loaded()) {
+                offersRequested = true;
+                StationFocus.send(WorkAction.BENCH_OFFERS);
+            }
+        }
+        if (result != null && System.currentTimeMillis() - resultMs > ClientConfig.get(ClientConfig.FEEDBACK_LABEL_MS) + 3000L) result = null;
         if (tool == Tool.PANEL && (job == null || job.workStage() != LeatherworkJob.Stage.ASSEMBLY || (carried >= 0 && job.seated(carried)))) {
             tool = Tool.NONE;
             carried = -1;
@@ -672,8 +685,8 @@ public final class BenchBehavior extends StationBehavior {
         return gesture != null && gesture.open();
     }
 
-    public float wx() { return wx; }
-    public float wy() { return wy; }
+    public float wx() { return visWx; }
+    public float wy() { return visWy; }
     public int stitching() { return stitching; }
 
     @Override
@@ -698,27 +711,34 @@ public final class BenchBehavior extends StationBehavior {
         List<Component> guide = new ArrayList<>();
         if (!session.operator) guide.add(Component.translatable("hint.immersive_tanning.watching", bench.operatorName()));
         if (result != null) guide.add(RackBehavior.resultLine(result));
-        if (job == null) {
-            if (!bookOpen) guide.add(Component.translatable(bench.hasOutput() ? "hint.immersive_tanning.bench_collect" : "hint.immersive_tanning.bench_idle"));
-        } else {
-            WorkPattern pattern = job.pattern();
-            switch (job.workStage()) {
-                case RESERVED -> guide.add(Component.translatable("hint.immersive_tanning.bench_reserved", job.result().getHoverName()));
-                case CUTTING -> guide.add(Component.translatable("hint.immersive_tanning.bench_cut", Math.max(1, job.activeCut() + 1), pattern.cuts().size()));
-                case ASSEMBLY -> guide.add(Component.translatable(tool == Tool.PANEL ? "hint.immersive_tanning.bench_seat"
-                        : "hint.immersive_tanning.bench_assemble", FocusKeys.ROTATE_LEFT.getTranslatedKeyMessage(), FocusKeys.ROTATE_RIGHT.getTranslatedKeyMessage()));
-                case STITCHING -> {
-                    Component instruction = Component.translatable("hint.immersive_tanning.bench_stitch", Math.max(1, job.nextStitch() + 1), job.stitchCount());
-                    String seam = "work.immersive_tanning.seam." + pattern.joinOf(Math.max(0, job.nextStitch())).id();
-                    guide.add(net.minecraft.locale.Language.getInstance().has(seam)
-                            ? Component.translatable("hint.immersive_tanning.bench_named_seam", Component.translatable(seam), instruction) : instruction);
-                }
-                case TIE -> guide.add(Component.translatable("hint.immersive_tanning.bench_tie"));
-                default -> {
+        boolean jobRecoverable = job != null && isJobRecoverable(job);
+        if (jobRecoverable) {
+            Component denial = book.denialOf(job.recipeId());
+            guide.add(denial != null ? denial : Component.translatable("message.immersive_tanning.recipe_removed_recover"));
+        }
+        if (hints()) {
+            if (job == null) {
+                if (!bookOpen) guide.add(Component.translatable(bench.hasOutput() ? "hint.immersive_tanning.bench_collect" : "hint.immersive_tanning.bench_idle"));
+            } else {
+                WorkPattern pattern = job.pattern();
+                switch (job.workStage()) {
+                    case RESERVED -> guide.add(Component.translatable("hint.immersive_tanning.bench_reserved", job.result().getHoverName()));
+                    case CUTTING -> guide.add(Component.translatable("hint.immersive_tanning.bench_cut", Math.max(1, job.activeCut() + 1), pattern.cuts().size()));
+                    case ASSEMBLY -> guide.add(Component.translatable(tool == Tool.PANEL ? "hint.immersive_tanning.bench_seat"
+                            : "hint.immersive_tanning.bench_assemble", FocusKeys.ROTATE_LEFT.getTranslatedKeyMessage(), FocusKeys.ROTATE_RIGHT.getTranslatedKeyMessage()));
+                    case STITCHING -> {
+                        Component instruction = Component.translatable("hint.immersive_tanning.bench_stitch", Math.max(1, job.nextStitch() + 1), job.stitchCount());
+                        String seam = "work.immersive_tanning.seam." + pattern.joinOf(Math.max(0, job.nextStitch())).id();
+                        guide.add(net.minecraft.locale.Language.getInstance().has(seam)
+                                ? Component.translatable("hint.immersive_tanning.bench_named_seam", Component.translatable(seam), instruction) : instruction);
+                    }
+                    case TIE -> guide.add(Component.translatable("hint.immersive_tanning.bench_tie"));
+                    default -> {
+                    }
                 }
             }
-            if (System.currentTimeMillis() - rejectMs < 1800L) guide.add(Component.translatable("hint.immersive_tanning.bench_not_seated"));
         }
+        if (job != null && System.currentTimeMillis() - rejectMs < 1800L) guide.add(Component.translatable("hint.immersive_tanning.bench_not_seated"));
         // The bench's own actions sit at the top right, never over the work plane, the open book or the step header:
         // when the row does not fit beside them it drops below the header.
         int minX = bookOpen && job == null ? book.right() + 6 : 6;
@@ -840,7 +860,7 @@ public final class BenchBehavior extends StationBehavior {
                 ids.add("workpiece");
                 labels.add(Component.translatable("button.immersive_tanning.take_workpiece"));
             }
-            if (job.kind() == LeatherworkJob.Kind.CRAFT && Minecraft.getInstance().level.getRecipeManager().byKey(job.recipeId()).isEmpty()) {
+            if (isJobRecoverable(job)) {
                 ids.add("recover");
                 labels.add(Component.translatable("button.immersive_tanning.recover"));
             }
@@ -849,6 +869,12 @@ public final class BenchBehavior extends StationBehavior {
                 labels.add(Component.translatable("button.immersive_tanning.hand_off"));
             }
         }
+    }
+
+    private boolean isJobRecoverable(LeatherworkJob job) {
+        if (job.kind() != LeatherworkJob.Kind.CRAFT) return false;
+        if (Minecraft.getInstance().level != null && Minecraft.getInstance().level.getRecipeManager().byKey(job.recipeId()).isEmpty()) return true;
+        return book.isDenied(job.recipeId());
     }
 
     private int controlsWidth(Font font, LeatherworkersBenchBlockEntity bench, @Nullable LeatherworkJob job) {

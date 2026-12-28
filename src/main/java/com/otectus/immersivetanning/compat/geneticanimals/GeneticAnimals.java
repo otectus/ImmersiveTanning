@@ -73,13 +73,20 @@ public final class GeneticAnimals {
         return out.toString();
     }
 
-    /** Each hook and its state, for diagnostics. Loads the trade class (without initialising it) so its hooks are known. */
+    /** Each hook and its state, for diagnostics. Probes target classes (without initialising them) so hook states are known. */
     public static List<String> hookStates() {
         if (isLoaded()) {
-            try {
-                Class.forName(GeneticAnimalsHooks.Hook.VILLAGER_TRADES.targetClass, false, GeneticAnimals.class.getClassLoader());
-            } catch (ClassNotFoundException | LinkageError e) {
-                ImmersiveTanning.LOGGER.debug("Genetic Animals trade class not loadable: {}", e.toString());
+            for (GeneticAnimalsHooks.Hook hook : List.of(
+                    GeneticAnimalsHooks.Hook.EQUIPMENT,
+                    GeneticAnimalsHooks.Hook.SADDLE,
+                    GeneticAnimalsHooks.Hook.VILLAGER_TRADES)) {
+                if (GeneticAnimalsHooks.state(hook) != GeneticAnimalsHooks.State.PENDING) continue;
+                try {
+                    Class.forName(hook.targetClass, false, GeneticAnimals.class.getClassLoader());
+                } catch (ClassNotFoundException | LinkageError e) {
+                    GeneticAnimalsHooks.record(hook, false);
+                    ImmersiveTanning.LOGGER.debug("Genetic Animals target class {} not loadable: {}", hook.targetClass, e.toString());
+                }
             }
         }
         List<String> out = new ArrayList<>();

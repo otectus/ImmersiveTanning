@@ -22,7 +22,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'art'))
 import tanning_sounds  # noqa: E402
 
-SOUNDS = ROOT / 'src/main/resources/assets/immersive_tanning/sounds'
+SOUNDS_ROOTS = [
+    ('forge', ROOT / 'src/main/resources/assets/immersive_tanning/sounds'),
+    ('neoforge', ROOT / 'neoforge-1.21.1/src/main/resources/assets/immersive_tanning/sounds'),
+]
 MANIFEST = ROOT / 'art/tanning_sounds.manifest.json'
 
 
@@ -48,19 +51,21 @@ def main():
                     w.setsampwidth(2)
                     w.setframerate(tanning_sounds.RATE)
                     w.writeframes(pcm(samples))
-                out = SOUNDS / (name + '.ogg')
-                out.parent.mkdir(parents=True, exist_ok=True)
-                subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(wav), '-map_metadata', '-1', '-fflags', '+bitexact',
-                                '-c:a', 'libvorbis', '-q:a', '5', str(out)], check=True)
+                for _, sounds_dir in SOUNDS_ROOTS:
+                    out = sounds_dir / (name + '.ogg')
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(wav), '-map_metadata', '-1', '-fflags', '+bitexact',
+                                    '-c:a', 'libvorbis', '-q:a', '5', str(out)], check=True)
         MANIFEST.write_text(json.dumps({'rate': tanning_sounds.RATE, 'pcm_sha1': hashes}, indent=2, sort_keys=True) + '\n')
-        print(f'wrote {len(sounds)} sounds')
+        print(f'wrote {len(sounds)} sounds across {len(SOUNDS_ROOTS)} platforms')
         return 0
 
     problems = []
     recorded = json.loads(MANIFEST.read_text())['pcm_sha1'] if MANIFEST.exists() else {}
     for name, digest in hashes.items():
-        if not (SOUNDS / (name + '.ogg')).exists():
-            problems.append(f'missing {name}.ogg')
+        for label, sounds_dir in SOUNDS_ROOTS:
+            if not (sounds_dir / (name + '.ogg')).exists():
+                problems.append(f'[{label}] missing {name}.ogg')
         if recorded.get(name) != digest:
             problems.append(f'{name}: source changed since the last --write')
     for name in recorded:

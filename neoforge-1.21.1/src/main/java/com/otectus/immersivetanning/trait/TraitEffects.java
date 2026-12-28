@@ -119,8 +119,8 @@ public final class TraitEffects {
 
     /** Adds an ADD_MULTIPLIED_BASE modifier whose id is stable per effect and slot, so pieces in different slots stack. */
     private static void add(ItemAttributeModifierEvent event, Holder<Attribute> attribute, String name, double amount) {
-        Equipable equipable = Equipable.get(event.getItemStack());
-        EquipmentSlot slot = equipable != null ? equipable.getEquipmentSlot() : EquipmentSlot.MAINHAND;
+        EquipmentSlot slot = com.otectus.immersivetanning.effect.LeatherworkEffects.humanoidArmorSlot(event.getItemStack());
+        if (slot == null) return;
         ResourceLocation id = ImmersiveTanning.id("trait/" + name + "/" + slot.getName());
         event.addModifier(attribute, new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
                 EquipmentSlotGroup.bySlot(slot));

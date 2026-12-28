@@ -127,7 +127,7 @@ public class TannersVatBlock extends BaseEntityBlock {
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         if (!(level.getBlockEntity(pos) instanceof TannersVatBlockEntity vat) || vat.finishedCount() == 0) return 0;
-        return Math.max(1, Math.round(15F * vat.finishedCount() / Math.max(1, vat.capacity())));
+        return net.minecraft.util.Mth.clamp(Math.round(15F * vat.finishedCount() / Math.max(1, vat.capacity())), 1, 15);
     }
 
     @Override

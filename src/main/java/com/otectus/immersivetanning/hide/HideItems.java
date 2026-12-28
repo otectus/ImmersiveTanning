@@ -26,13 +26,37 @@ public final class HideItems {
         return stack.getItem() instanceof RawHideItem || recipe(level, stack).isPresent();
     }
 
-    /** The mounting recipe for a foreign hide item; empty for this mod's raw hides and anything else. */
+    /**
+     * The mounting recipe for a foreign hide item; empty for this mod's raw hides and anything else.
+     * When multiple recipes match (e.g. a trait-carrying override over a generic bundle), precedence is deterministic:
+     * custom pack namespace > has trait > immersive_tanning over alexsbutchery > larger hide size > recipe id.
+     */
     public static Optional<HideMountingRecipe> recipe(Level level, ItemStack stack) {
         if (stack.isEmpty() || stack.getItem() instanceof RawHideItem) return Optional.empty();
+        HideMountingRecipe best = null;
         for (HideMountingRecipe recipe : level.getRecipeManager().getAllRecipesFor(ModRecipeTypes.HIDE_MOUNTING.get())) {
-            if (recipe.accepts(stack)) return Optional.of(recipe);
+            if (!recipe.accepts(stack)) continue;
+            if (best == null || comparePrecedence(recipe.getId(), recipe, best.getId(), best) < 0) best = recipe;
         }
-        return Optional.empty();
+        return Optional.ofNullable(best);
+    }
+
+    private static int comparePrecedence(net.minecraft.resources.ResourceLocation aId, HideMountingRecipe a,
+                                         net.minecraft.resources.ResourceLocation bId, HideMountingRecipe b) {
+        int aRank = namespaceRank(aId.getNamespace());
+        int bRank = namespaceRank(bId.getNamespace());
+        if (aRank != bRank) return Integer.compare(aRank, bRank);
+        boolean aTrait = a.trait() != null;
+        boolean bTrait = b.trait() != null;
+        if (aTrait != bTrait) return aTrait ? -1 : 1;
+        if (a.size() != b.size()) return Integer.compare(b.size().ordinal(), a.size().ordinal());
+        return aId.toString().compareTo(bId.toString());
+    }
+
+    private static int namespaceRank(String ns) {
+        if ("alexsbutchery".equals(ns)) return 2;
+        if ("immersive_tanning".equals(ns)) return 1;
+        return 0;
     }
 
     private HideItems() {}

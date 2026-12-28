@@ -1,0 +1,16 @@
+{
+  "type": "immersive_tanning:hide_mounting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "alexsbutchery"
+    }
+  ],
+  "ingredient": [
+    {
+      "item": "alexsbutchery:dropbear_pelt"
+    }
+  ],
+  "size": "medium",
+  "trait": "immersive_tanning:heatproof"
+}

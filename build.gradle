@@ -93,7 +93,9 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
-    runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    if (!project.hasProperty('withoutOptionalMods')) {
+        runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    }
     // Station overlays (compat/jade). Jade discovers the plugin by annotation; nothing references it otherwise.
     compileOnly fg.deobf("curse.maven:jade-324717:${jade_curse_file}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
@@ -102,6 +104,10 @@ dependencies {
     if (project.hasProperty('geneticAnimals')) {
         runtimeOnly fg.deobf("maven.modrinth:genetic-animals:${genetic_animals_version}")
     }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'org.ow2.asm:asm:9.5'
 }
 
 // Copies a pinned optional mod to build/compat/ after checking it is the verified file.
@@ -160,4 +166,71 @@ tasks.named('jar', Jar).configure {
                         'Implementation-Version': mod_version, 'Implementation-Vendor': mod_authors,
                         'MixinConfigs': "${mod_id}.mixins.json")
     finalizedBy 'reobfJar'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    dependsOn 'classes'
+    inputs.dir layout.projectDirectory.dir('src/main/resources')
+    inputs.dir layout.projectDirectory.dir('neoforge-1.21.1/src/main/resources')
+    inputs.dir layout.buildDirectory.dir('resources/main')
+    inputs.dir layout.buildDirectory.dir('classes/java/main')
+    systemProperty 'immersive_tanning.validation.platform', 'forge'
+    systemProperty 'immersive_tanning.validation.version', mod_version.toString()
+    systemProperty 'immersive_tanning.validation.resources', layout.buildDirectory.dir('resources/main').get().asFile.absolutePath
+    systemProperty 'immersive_tanning.validation.classes', layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath
+    systemProperty 'immersive_tanning.validation.peerResources', file('neoforge-1.21.1/src/main/resources').absolutePath
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+tasks.register('validateReleaseJar', JavaExec) {
+    group = 'verification'
+    description = 'Reopens and validates the final reobfuscated Forge release JAR.'
+    dependsOn 'jar', 'reobfJar', 'testClasses'
+    def jarTask = tasks.named('jar', Jar)
+    inputs.file(jarTask.flatMap { it.archiveFile })
+    inputs.dir layout.projectDirectory.dir('neoforge-1.21.1/src/main/resources')
+    def reportFile = layout.buildDirectory.file('reports/validation/release-jar-forge.txt')
+    outputs.file(reportFile)
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.otectus.immersivetanning.validation.AssetAndArchiveValidator'
+    argumentProviders.add({
+        [
+            '--platform', 'forge',
+            '--version', mod_version.toString(),
+            '--jar', jarTask.get().archiveFile.get().asFile.absolutePath,
+            '--peer-resources', file('neoforge-1.21.1/src/main/resources').absolutePath,
+            '--report', reportFile.get().asFile.absolutePath
+        ]
+    } as CommandLineArgumentProvider)
+}
+
+tasks.named('check').configure {
+    dependsOn 'validateReleaseJar'
+}
+
+afterEvaluate {
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        def runDirName = project.hasProperty('geneticAnimals') ? 'run-gametest-ga' : 'run-gametest'
+        def logFile = file("${runDirName}/logs/latest.log")
+        def minRequired = project.hasProperty('geneticAnimals') ? 106 : 100
+        doFirst { logFile.delete() }
+        doLast {
+            String log = logFile.exists() ? logFile.getText('UTF-8') : ''
+            def passed = (log =~ /All (\d+) required tests passed/)
+            if (!passed.find()) {
+                def failed = (log =~ /(\d+) required tests failed/)
+                throw new GradleException(failed.find()
+                        ? "${failed.group(1)} required GameTest(s) failed; see ${logFile}"
+                        : "The GameTest server did not report a result; see ${logFile}")
+            }
+            int count = Integer.parseInt(passed.group(1))
+            if (count < minRequired) {
+                throw new GradleException("Expected at least ${minRequired} required GameTests, but only ${count} ran; see ${logFile}")
+            }
+        }
+    }
 }

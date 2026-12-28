@@ -192,16 +192,28 @@ public final class WorkPattern {
             float share = (k + 0.5F) / j.actions();
             Panel pa = panels.get(j.panelA());
             Panel pb = panels.get(j.panelB());
-            float[] a = StitchPattern.pointAt(placePath(pa, j.pathA(), seatX[j.panelA()], seatY[j.panelA()], seatRot[j.panelA()]), share);
-            float[] b = StitchPattern.pointAt(placePath(pb, j.pathB(), seatX[j.panelB()], seatY[j.panelB()], seatRot[j.panelB()]), share);
-            float cx = (a[0] + b[0]) / 2F;
-            float cy = (a[1] + b[1]) / 2F;
-            float[] mid = new float[j.pathA().length];
             float[] wa = placePath(pa, j.pathA(), seatX[j.panelA()], seatY[j.panelA()], seatRot[j.panelA()]);
             float[] wb = placePath(pb, j.pathB(), seatX[j.panelB()], seatY[j.panelB()], seatRot[j.panelB()]);
+            float[] a = StitchPattern.pointAt(wa, share);
+            float[] b = StitchPattern.pointAt(wb, share);
+            float cx = (a[0] + b[0]) / 2F;
+            float cy = (a[1] + b[1]) / 2F;
+            float angle;
             int n = Math.min(wa.length, wb.length);
-            for (int i = 0; i < n; i++) mid[i] = (wa[i] + wb[i]) / 2F;
-            float angle = StitchPattern.angleAt(n == mid.length ? mid : wa, share);
+            if (n == wa.length && n == wb.length && n >= 4) {
+                float dax = wa[n - 2] - wa[0], day = wa[n - 1] - wa[1];
+                float dbx = wb[n - 2] - wb[0], dby = wb[n - 1] - wb[1];
+                boolean reversed = (dax * dbx + day * dby) < 0F;
+                float[] mid = new float[n];
+                for (int i = 0; i < n; i += 2) {
+                    int bi = reversed ? (n - 2 - i) : i;
+                    mid[i] = (wa[i] + wb[bi]) / 2F;
+                    mid[i + 1] = (wa[i + 1] + wb[bi + 1]) / 2F;
+                }
+                angle = StitchPattern.length(mid) > 1.0E-4F ? StitchPattern.angleAt(mid, share) : StitchPattern.angleAt(wa, share);
+            } else {
+                angle = StitchPattern.angleAt(wa, share);
+            }
             return new float[]{a[0], a[1], b[0], b[1], cx, cy, -Mth.sin(angle), Mth.cos(angle)};
         }
         return new float[]{0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0F, 1F};
@@ -632,25 +644,36 @@ public final class WorkPattern {
             }
             if (panels.isEmpty() || panels.size() > MAX_PANELS) return null;
             for (int p = 0; p < panels.size(); p++) {
-                for (int dep : panels.get(p).dependsOn()) {
+                int[] deps = panels.get(p).dependsOn();
+                if (deps.length > MAX_PANELS) return null;
+                for (int dep : deps) {
                     if (dep < 0 || dep >= panels.size() || dep == p) return null;
                 }
             }
+            checkNoCycles(panels);
             List<Cut> cuts = new ArrayList<>();
             for (Tag t : tag.getList("Cuts", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) t;
-                cuts.add(new Cut(c.getString("Id"), index(c.getInt("Panel"), panels.size()), checked(getFloats(c, "Path", -1), 4), c.getFloat("Tol")));
+                float tol = c.getFloat("Tol");
+                if (!Float.isFinite(tol) || tol <= 0F || tol > 0.5F) return null;
+                cuts.add(new Cut(c.getString("Id"), index(c.getInt("Panel"), panels.size()), checked(getFloats(c, "Path", -1), 4), tol));
             }
             List<Placement> assembly = new ArrayList<>();
+            boolean[] seenPlacement = new boolean[panels.size()];
             for (Tag t : tag.getList("Assembly", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) t;
+                int pIdx = index(c.getInt("Panel"), panels.size());
+                if (seenPlacement[pIdx]) return null;
+                seenPlacement[pIdx] = true;
                 float[] v = getFloats(c, "Target", 5);
-                assembly.add(new Placement(index(c.getInt("Panel"), panels.size()), c.getString("Anchor"), v[0], v[1], v[2], v[3], v[4]));
+                if (v[3] <= 0F || v[4] <= 0F) return null;
+                assembly.add(new Placement(pIdx, c.getString("Anchor"), v[0], v[1], v[2], v[3], v[4]));
             }
             List<Join> joins = new ArrayList<>();
             for (Tag t : tag.getList("Joins", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) t;
                 float[] pull = getFloats(c, "Pull", 3);
+                if (!(pull[0] > 0.02F && pull[0] < pull[1] && pull[1] < pull[2] && pull[2] <= 0.8F)) return null;
                 int actions = c.getInt("Actions");
                 if (actions < 1 || actions > MAX_ACTIONS_PER_JOIN) return null;
                 JoinKind jkind = c.contains("Kind") ? JoinKind.valueOf(c.getString("Kind")) : JoinKind.SEAM;
@@ -659,8 +682,12 @@ public final class WorkPattern {
                         index(c.getInt("B"), panels.size()), checked(getFloats(c, "PathB", -1), 4), actions, pull[0], pull[1], pull[2], jkind, jgroup));
             }
             if (joins.isEmpty() || cuts.size() > MAX_CUTS || joins.size() > MAX_JOINS) return null;
+            float wc = tag.getFloat("WCut");
+            float wa = tag.getFloat("WAsm");
+            float ws = tag.getFloat("WStitch");
+            if (!Float.isFinite(wc) || !Float.isFinite(wa) || !Float.isFinite(ws) || wc < 0F || wa < 0F || ws < 0F || wc + wa + ws <= 0F) return null;
             WorkPattern pattern = new WorkPattern(ResourceLocation.parse(tag.getString("Id")), panels, cuts, assembly, joins,
-                    tag.getFloat("WCut"), tag.getFloat("WAsm"), tag.getFloat("WStitch"), ResourceLocation.parse(tag.getString("Presentation")),
+                    wc, wa, ws, ResourceLocation.parse(tag.getString("Presentation")),
                     tag.getBoolean("Legacy"));
             return pattern.totalActions() <= MAX_ACTIONS ? pattern : null;
         } catch (RuntimeException e) {

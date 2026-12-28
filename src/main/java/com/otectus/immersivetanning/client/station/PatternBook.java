@@ -54,15 +54,28 @@ final class PatternBook {
     /** Full text of whatever the pointer is over that had to be cut short, shown as a tooltip at the end of the frame. */
     @Nullable
     private Component tooltip;
-    /** Labels for results that share a name with another (see {@link VariantLabels}), recomputed with each offer. */
-    private java.util.Map<net.minecraft.world.item.Item, Component> variants = java.util.Map.of();
+    /** Labels for results that share a name or have multiple recipes (see {@link VariantLabels}). */
+    private java.util.Map<net.minecraft.world.item.Item, Component> itemVariants = java.util.Map.of();
+    private java.util.Map<ResourceLocation, Component> entryVariants = java.util.Map.of();
 
     void offers(BenchOffersPacket packet) {
         boolean first = offers == null;
         offers = packet;
-        variants = VariantLabels.of(packet.entries().stream().map(BenchOffersPacket.Entry::result).toList());
+        itemVariants = VariantLabels.of(packet.entries().stream().map(BenchOffersPacket.Entry::result).toList());
+        entryVariants = VariantLabels.byEntry(packet.entries());
         if (first && packet.lastRecipe() != null) selected = packet.lastRecipe();
         if (first) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BENCH_PAGE.get(), 1.0F, 0.6F));
+    }
+
+    boolean isDenied(@Nullable ResourceLocation recipeId) {
+        BenchOffersPacket.Entry e = entry(recipeId);
+        return e != null && e.denial() != null;
+    }
+
+    @Nullable
+    Component denialOf(@Nullable ResourceLocation recipeId) {
+        BenchOffersPacket.Entry e = entry(recipeId);
+        return e == null ? null : e.denial();
     }
 
     List<Hud.Button> buttons() {
@@ -83,7 +96,7 @@ final class PatternBook {
             boolean fav = favorites.contains(e.recipe().toString());
             if (tab == 4 && !fav) continue;
             if (tab >= 1 && tab <= 3 && e.category() != tab - 1) continue;
-            if (!query.isEmpty() && !named(e.result()).getString().toLowerCase(Locale.ROOT).contains(query)
+            if (!query.isEmpty() && !named(e).getString().toLowerCase(Locale.ROOT).contains(query)
                     && !e.recipe().toString().contains(query)) continue;
             (e.craftable() ? craftable : other).add(e);
         }
@@ -154,7 +167,7 @@ final class PatternBook {
             boolean sel = e.recipe().equals(selected);
             VanillaGui.row(g, x + 7, ry, w - 14, 18, e.craftable(), sel || hover);
             g.renderItem(e.result(), x + 9, ry + 1);
-            Component name = named(e.result());
+            Component name = named(e);
             Hud.label(g, font, name, x + 28, ry + 5, w - 64, e.craftable() ? VanillaGui.ROW_TEXT : VanillaGui.ROW_TEXT_DISABLED, false);
             if (hover && font.width(name) > w - 64) tooltip = name;
             boolean fav = ClientConfig.favorites().contains(e.recipe().toString());
@@ -207,9 +220,10 @@ final class PatternBook {
         // Text stops above the buttons: what does not fit ends in "..." and shows whole as a tooltip.
         int limit = draw ? dy + dh - 3 - actionsH : Integer.MAX_VALUE;
         int cy = dy + 4;
+        int warnColor = ClientConfig.get(ClientConfig.COLORBLIND_SAFE_COLORS) ? 0xFFFFB050 : 0xFFFF8080;
         if (draw) {
             g.renderItem(e.result(), dx + 3, cy - 1);
-            Component name = named(e.result());
+            Component name = named(e);
             Hud.label(g, font, name, dx + 22, cy, dw - 26, VanillaGui.DISPLAY_HEADING, false);
             if (font.width(name) > dw - 26 && mx >= dx + 22 && mx < dx + dw && my >= cy && my < cy + 9) tooltip = name;
         }
@@ -225,6 +239,7 @@ final class PatternBook {
                 if (draw) {
                     g.renderItem(aux, ax, cy);
                     g.renderItemDecorations(font, aux, ax, cy);
+                    if (mx >= ax && mx < ax + 16 && my >= cy && my < cy + 16) tooltip = aux.getHoverName();
                 }
                 ax += 18;
             }
@@ -232,10 +247,10 @@ final class PatternBook {
                 Component missing = Component.translatable("book.immersive_tanning.missing_aux");
                 int room = dx + dw - 4 - (ax + 2);
                 if (e.auxiliary().isEmpty() || room >= Math.min(font.width(missing), 60)) {
-                    if (draw) text(g, font, mx, my, missing, ax + 2, cy + 4, room, 0xFFFF8080, 1, limit);
+                    if (draw) text(g, font, mx, my, missing, ax + 2, cy + 4, room, warnColor, 1, limit);
                     cy += 18;
                 } else {
-                    if (draw) text(g, font, mx, my, missing, dx + 4, cy + 18, inner, 0xFFFF8080, 1, limit);
+                    if (draw) text(g, font, mx, my, missing, dx + 4, cy + 18, inner, warnColor, 1, limit);
                     cy += 28;
                 }
             } else {
@@ -243,11 +258,11 @@ final class PatternBook {
             }
         }
         if (e.denial() != null) {
-            int n = draw ? text(g, font, mx, my, e.denial(), dx + 4, cy, inner, 0xFFFF8080, 3, limit) : Math.min(3, font.split(e.denial(), inner).size());
+            int n = draw ? text(g, font, mx, my, e.denial(), dx + 4, cy, inner, warnColor, 3, limit) : Math.min(3, font.split(e.denial(), inner).size());
             cy += n * 10 + 2;
         } else if (e.groups().isEmpty()) {
             Component none = Component.translatable("book.immersive_tanning.no_group", e.leather());
-            int n = draw ? text(g, font, mx, my, none, dx + 4, cy, inner, 0xFFFF8080, 2, limit) : Math.min(2, font.split(none, inner).size());
+            int n = draw ? text(g, font, mx, my, none, dx + 4, cy, inner, warnColor, 2, limit) : Math.min(2, font.split(none, inner).size());
             cy += n * 10 + 2;
         } else {
             group = Math.max(0, Math.min(group, e.groups().size() - 1));
@@ -336,17 +351,17 @@ final class PatternBook {
         return needed;
     }
 
-    /** The result's name, with its variant label when another result shares the name. */
-    private Component named(ItemStack result) {
-        Component label = variants.get(result.getItem());
-        if (label == null) return result.getHoverName();
-        return Component.translatable("book.immersive_tanning.variant", result.getHoverName(), label);
+    /** The entry's result name, with its variant label when another entry shares the name or item. */
+    private Component named(BenchOffersPacket.Entry e) {
+        Component label = entryVariants.get(e.recipe());
+        if (label == null) return e.result().getHoverName();
+        return Component.translatable("book.immersive_tanning.variant", e.result().getHoverName(), label);
     }
 
     /** The label this book shows for a result, or null when its name is its own. */
     @Nullable
     Component variantLabel(ItemStack result) {
-        return variants.get(result.getItem());
+        return itemVariants.get(result.getItem());
     }
 
     /** Returns whether the click was in the book. */
@@ -429,8 +444,42 @@ final class PatternBook {
     }
 
     boolean key(int key, int scan, int modifiers) {
-        if (search != null && search.isFocused()) return search.keyPressed(key, scan, modifiers) || key != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-        // Keyboard: up and down move through the patterns, Enter prepares the chosen one.
+        if (search != null && search.isFocused()) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                search.setFocused(false);
+                return true;
+            }
+            return search.keyPressed(key, scan, modifiers) || true;
+        }
+        // Keyboard navigation: Left/Right or Tab switch tabs, [/] cycle leather group, / or Ctrl+F search, F favorite, R repeat, Up/Down/Enter select & prepare.
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_SLASH || (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F && (modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL) != 0)) {
+            if (search != null) {
+                search.setFocused(true);
+                return true;
+            }
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+            int dir = (key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && (modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0)) ? -1 : 1;
+            tab = Math.floorMod(tab + dir, TABS.length);
+            scroll = 0;
+            return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_BRACKET || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_BRACKET) {
+            BenchOffersPacket.Entry chosen = entry(selected);
+            if (chosen != null && !chosen.groups().isEmpty()) {
+                int dir = key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_BRACKET ? -1 : 1;
+                group = Math.floorMod(group + dir, chosen.groups().size());
+                return true;
+            }
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F && selected != null) {
+            toggleFavorite();
+            return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_R && offers != null && offers.lastRecipe() != null) {
+            StationFocus.send(WorkAction.BENCH_AGAIN);
+            return true;
+        }
         List<BenchOffersPacket.Entry> list = visible();
         if (list.isEmpty()) return false;
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {

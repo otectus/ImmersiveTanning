@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:root",
   "display": {
     "icon": {
-      "item": "immersive_tanning:bark"
+      "id": "immersive_tanning:bark"
     },
     "title": {
       "translate": "advancements.immersive_tanning.bark_and_bite.title"

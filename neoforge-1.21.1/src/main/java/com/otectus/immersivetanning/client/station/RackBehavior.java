@@ -47,6 +47,8 @@ public final class RackBehavior extends StationBehavior {
     private long predictedUntil;
     private float u = 0.5F;
     private float v = 0.5F;
+    private float visU = 0.5F;
+    private float visV = 0.5F;
     private boolean onHide;
     private float leverAngle = Float.NaN;
     /** Where the lever was taken (GUI); a release close by is a click, which seats a treated hide. */
@@ -196,6 +198,10 @@ public final class RackBehavior extends StationBehavior {
                     u = hit[0];
                     v = hit[1];
                 }
+                float smooth = Mth.clamp((float) (double) ClientConfig.get(ClientConfig.TOOL_SMOOTHING), 0F, 0.9F);
+                float alpha = 1F - smooth;
+                visU = smooth <= 0.001F ? u : Mth.lerp(alpha, visU, u);
+                visV = smooth <= 0.001F ? v : Mth.lerp(alpha, visV, v);
                 if (down) drag();
             }
         } else if (rack.mode() == TannersRackBlockEntity.Mode.FRAMING) {
@@ -479,8 +485,8 @@ public final class RackBehavior extends StationBehavior {
         return tool == Tool.KNIFE && gesture != null && gesture.open();
     }
 
-    public float u() { return u; }
-    public float v() { return v; }
+    public float u() { return visU; }
+    public float v() { return visV; }
     public boolean treating() { return treatDown; }
     public float treatX() { return treatX; }
     public float treatY() { return treatY; }

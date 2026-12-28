@@ -5,6 +5,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -12,24 +13,45 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Applied after the default priority, so it injects into the method bodies that performance mods (FastSuite, ModernFix)
  * put in place with {@code @Overwrite}; their {@code getItems} no longer writes the vanilla cache field itself.
+ *
+ * <p>Only standard {@link Ingredient} instances (item, tag, and multi-entry JSON arrays, plus {@code CompoundIngredient}
+ * children which are themselves {@code Ingredient.class}) are swapped so custom NBT/difference ingredient subclasses
+ * never desynchronize {@code getItems()} display from {@code test(ItemStack)} matching. Memoizes the last inspected
+ * array reference so subsequent calls perform zero array scans and zero allocations even under external caches.</p>
  */
 @Mixin(value = Ingredient.class, priority = 1500)
 public abstract class IngredientMixin {
     @Shadow
     private ItemStack[] itemStacks;
 
-    /**
-     * When an ingredient's resolved stacks list vanilla leather, Binding Leather is returned instead. {@code test},
-     * stacking ids, the recipe network sync and JEI all read these stacks, so every recipe that took leather takes
-     * Binding Leather instead. The swap is written back into the vanilla cache, so a vanilla-cached ingredient swaps
-     * once per tag reload; other caches cost one scan of the stacks per call.
-     */
+    @Unique
+    private ItemStack[] immersive_tanning$checked;
+
+    @Unique
+    private ItemStack[] immersive_tanning$swapped;
+
     @Inject(method = "getItems", at = @At("RETURN"), cancellable = true)
     private void immersive_tanning$bindingLeather(CallbackInfoReturnable<ItemStack[]> cir) {
         ItemStack[] items = cir.getReturnValue();
-        ItemStack[] swapped = items == null ? null : BindingLeather.swap(items);
-        if (swapped == null) return;
-        if (items == itemStacks) itemStacks = swapped;
+        if (items == null || ((Object) this).getClass() != Ingredient.class) return;
+        if (items == this.immersive_tanning$checked) {
+            if (this.immersive_tanning$swapped != null) cir.setReturnValue(this.immersive_tanning$swapped);
+            return;
+        }
+        ItemStack[] swapped = BindingLeather.swap(items);
+        if (swapped == null) {
+            this.immersive_tanning$checked = items;
+            this.immersive_tanning$swapped = null;
+            return;
+        }
+        if (items == this.itemStacks) {
+            this.itemStacks = swapped;
+            this.immersive_tanning$checked = swapped;
+            this.immersive_tanning$swapped = null;
+        } else {
+            this.immersive_tanning$checked = items;
+            this.immersive_tanning$swapped = swapped;
+        }
         cir.setReturnValue(swapped);
     }
 }

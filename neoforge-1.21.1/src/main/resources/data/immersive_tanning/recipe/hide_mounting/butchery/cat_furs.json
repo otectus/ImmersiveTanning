@@ -1,0 +1,45 @@
+{
+  "type": "immersive_tanning:hide_mounting",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "butchery"
+    }
+  ],
+  "ingredient": [
+    {
+      "item": "butchery:all_black_cat_fur"
+    },
+    {
+      "item": "butchery:black_cat_fur"
+    },
+    {
+      "item": "butchery:calico_cat_fur"
+    },
+    {
+      "item": "butchery:jellie_cat_fur"
+    },
+    {
+      "item": "butchery:persian_cat_fur"
+    },
+    {
+      "item": "butchery:ragdoll_cat_fur"
+    },
+    {
+      "item": "butchery:red_cat_fur"
+    },
+    {
+      "item": "butchery:shorthair_cat_fur"
+    },
+    {
+      "item": "butchery:siamese_cat_fur"
+    },
+    {
+      "item": "butchery:tabby_cat_fur"
+    },
+    {
+      "item": "butchery:white_cat_fur"
+    }
+  ],
+  "size": "small"
+}

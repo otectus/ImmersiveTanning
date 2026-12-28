@@ -1,6 +1,6 @@
 # Immersive Tanning
 
-A Forge 1.20.1 mod that makes leather a craft instead of an ingredient. It is the sister mod of
+A standalone Minecraft mod for **Forge 1.20.1** (Java 17) and **NeoForge 1.21.1** (Java 21) — current release **1.4.1** — that makes leather a craft instead of an ingredient. It is the sister mod of
 [Immersive Smithing](https://github.com/otectus/Smithing): hands-on work at the stations decides quality, failures never
 destroy material, datapacks drive compatibility, and automation handles inputs but never the craftsmanship. Since 1.3
 the work is done in the world itself: the view leans in to the station, and the knife, slicker and awl touch the hide
@@ -137,8 +137,8 @@ Grades: Crude 0-34, Standard 35-69, Fine 70-89, Masterwork 90-100 (on the averag
 
 Everything below is data or an optional hook; none of these mods is required.
 
-- **Livestock mods** - hide sources also name the Forge convention entity tags (`#forge:cow` and `#forge:cows`,
-  `#forge:horses`, `#forge:pig` and `#forge:pigs`, `#forge:sheep`, `#forge:goat`, `#forge:wolves`, `#forge:rabbit` and
+- **Livestock mods** - hide sources also name the Forge and common convention entity tags (`#forge:cow` / `#forge:cows` / `#c:cow`,
+  `#forge:horses`, `#forge:pig` / `#forge:pigs` / `#c:pig`, `#forge:sheep`, `#forge:goat`, `#forge:wolves`, `#forge:rabbit` /
   `#forge:rabbits`, `#forge:foxes`, ...), so animals that replace vanilla ones (Livestock Overhaul, Pet Overhaul) drop
   the same hides.
 - **Genetic Animals** - its cows, mooshrooms, moobloom, llamas, sheep, pigs and rabbits drop raw hides made from the
@@ -152,7 +152,7 @@ Everything below is data or an optional hook; none of these mods is required.
 - **Butchery** - its skins mount on the Tanner's Rack (hide mounting recipes; so do kangaroo hide, seal leather,
   warphopper fur and racoon fur). A kill with a cleaver (or Butcher's
   Touch) on an animal Butchery skins drops no hide, because the carcass supplies the skin. The Tanner's Knife is a
-  skinning knife (`#forge:skinning_knives`).
+  skinning knife (`#forge:skinning_knives` and `#c:skinning_knives`).
 - **Magic and dragons** - Heatproof also resists Iron's Spellbooks fire magic, Ice and Fire dragonfire, Apothic fire
   damage and Ignis's flame strike; Insulating resists ice magic, dragon ice and Apothic cold damage.
 - **Equipment** - Spartan Weaponry quivers, Livestock Overhaul saddles and harnesses, Alex's Mobs falconry gear and
@@ -271,8 +271,8 @@ quality multiplier ranges, every finish value, the scale-backed values (`scaleBa
 a minimum above its maximum turns these pieces' finish and quality effects off rather than using the leather values),
 field-repair amount and scrap yield, and automation.
 
-`config/immersive_tanning-client.toml`: how working at a station looks and feels (`focus`: camera mode, what shows the
-cinematic view (`cinematicHost`), transition time, field of view, idle sway, hold or toggle gestures, pointer
+`config/immersive_tanning-client.toml`: how working at a station looks and feels (`focus`: camera mode,
+transition time, field of view, idle sway, hold or toggle gestures, pointer
 sensitivity, tool smoothing, hands and tools or tools only, the supporting hand, switching stations at the screen edge,
 the assisted profile, larger targets, hints, the tension gauge, Jade while working, favourite patterns), numeric scores
 in tooltips, grain hints, particle amount, high-contrast and colour-blind palettes, cue sounds, how long a work result
@@ -290,7 +290,7 @@ decided, without rolling a drop; `/immersive_tanning advance <pos> <ticks>` move
 
 ## Datapacks
 
-All paths are `data/<namespace>/...`.
+All paths are `data/<namespace>/...`. Custom Immersive Tanning directories (`immersive_tanning/hide_sources/`, `hide_traits/`, `work_patterns/`, `seam_patterns/`) use the same path on both versions; standard Minecraft datapack directories are plural on **Forge 1.20.1** (`pack_format: 15` — `recipes/`, `loot_tables/`, `advancements/`, `tags/items/`, `tags/blocks/`, `tags/entity_types/`) and singular on **NeoForge 1.21.1** (`pack_format: 34`, `neoforge:data_pack_format: 48` — `recipe/`, `loot_table/`, `advancement/`, `tags/item/`, `tags/block/`, `tags/entity_type/`).
 
 **Hide sources** - `immersive_tanning/hide_sources/<name>.json`. The highest `priority` source matching an entity
 wins (ties by id); `"size": "none"` or `"count": 0` stops an entity dropping hides, which is not the same as no source:
@@ -314,7 +314,7 @@ Water-Resistant at 1.6). The trait travels with the hide, its leather and the fi
 
 **Hide mounting** - a recipe of type `immersive_tanning:hide_mounting`: another mod's skin or pelt that the Tanner's Rack
 accepts as a raw hide of one size, optionally with a trait. It becomes an ordinary raw hide when mounted. Use
-`forge:mod_loaded` conditions for optional mods; JEI shows these items in the tannery and they get a tooltip line.
+`forge:mod_loaded` (`conditions`) on Forge 1.20.1 or `neoforge:mod_loaded` (`neoforge:conditions`) on NeoForge 1.21.1 for optional mods; JEI shows these items in the tannery and they get a tooltip line.
 
 ```json
 { "type": "immersive_tanning:hide_mounting", "conditions": [{ "type": "forge:mod_loaded", "modid": "butchery" }],
@@ -328,7 +328,7 @@ adapted, else the generic wrap, so a recipe never becomes unusable. `replaces` i
 recipe takes over. Each is disabled only while replacement is on, the bench recipe is active and can be made (every
 auxiliary matches an item), the named recipe is a crafting recipe that makes the same item, and neither blacklist
 protects it; `/immersive_tanning report` notes every one it keeps. Without `replaces`, only crafting recipes of the same
-item that contain leather are disabled.
+item that contain leather are disabled. *(Note: `result` uses `"item"` on Forge 1.20.1 and `"id"` on NeoForge 1.21.1.)*
 
 ```json
 { "type": "immersive_tanning:leatherworking", "leather": 5,
@@ -336,7 +336,7 @@ item that contain leather are disabled.
   "result": { "item": "minecraft:saddle" }, "seam": "immersive_tanning:saddle" }
 ```
 
-Recipes for other mods use Forge's conditions, as the Ice and Fire ones do:
+Recipes for other mods use loader recipe conditions (`conditions` + `forge:*` on 1.20.1; `neoforge:conditions` + `neoforge:*` with `"result": { "id": ... }` on 1.21.1), as the Ice and Fire ones do:
 
 ```json
 { "type": "immersive_tanning:leatherworking",
@@ -347,18 +347,19 @@ Recipes for other mods use Forge's conditions, as the Ice and Fire ones do:
   "replaces": ["iceandfire:armor_red_chestplate"] }
 ```
 
-**Work patterns** - `immersive_tanning/work_patterns/<name>.json` (since 1.3): what the bench work is made of.
+**Work patterns** - `immersive_tanning/work_patterns/<name>.json` (since 1.3; expanded in 1.4): what the bench work is made of.
 `schema_version` is 1. Coordinates are 0..1 with y down: a panel's `outline` in the panel's own square; cut and seam
 paths too; assembly targets on the jig.
 
-- `panels` (1-6): `id`, `outline` (at least 3 points), `size` (its width and height on the bench), and optional `layout`
-  and `layout_rotation_deg` (where it lies on the leather to be cut).
-- `cuts` (0-6): `id`, `panel`, a `path` of at least 2 points, `tolerance` (0.01-0.25).
-- `assembly`: per panel, a `target` on the jig, `rotation_deg`, `position_tolerance` (0.02-0.3) and
+- `panels` (1-8): `id`, `outline` (3-32 points), `size` (its width and height on the bench, 0.08-0.95), optional `layout`
+  and `layout_rotation_deg` (where it lies on the leather to be cut), optional `kind` (`"leather"` or `"hardware"`),
+  optional `group`, and optional `depends_on` (panel ids that must be seated first).
+- `cuts` (0-8): `id`, `panel` (leather panels only), a `path` of 2-32 points, `tolerance` (0.01-0.25).
+- `assembly`: per panel, optional `anchor`, a `target` on the jig, `rotation_deg`, `position_tolerance` (0.02-0.3) and
   `rotation_tolerance_deg` (2-90).
-- `joins` (1-6): `id`, the two edges `a` and `b` (each a `panel` and a `path`), `actions` (stitches, 1-12; at most 16 in
-  all) and `pull` (`min` < `ideal` < `max`, at most 0.8), the thread draw that makes an even stitch.
-- `quality_weights` (`cutting`, `assembly`, `stitching`) and an optional `presentation` id.
+- `joins` (1-8): `id`, the two edges `a` and `b` (each a `panel` and a `path`), `actions` (stitches, 1-12; at most 20 in
+  all), `pull` (`0.02` < `min` < `ideal` < `max` <= `0.8`), optional `kind` (`"seam"`, `"fold"` or `"hardware"`), and optional `group`.
+- `quality_weights` (`cutting`, `assembly`, `stitching`; authored patterns use `0.30 / 0.20 / 0.50`, omitted defaults to `0.25 / 0.15 / 0.60`) and an optional `presentation` id.
 
 A file that does not parse is skipped with its reason in the log and in `/immersive_tanning report`, and recipes that
 named it fall back as above. Patterns change the work's shape, never its rules: the server scores every cut, seat and
@@ -396,8 +397,8 @@ without them) and `"trait"`.
 |---|---|
 | `leatherwork_equipment` | Unstackable items whose leather crafting recipes are routed through the bench (automatic recipes). Leather armor is included without the tag. Ships optional entries for common backpack and quiver mods. |
 | `non_leatherwork_equipment` | Never routed through the bench. |
-| `leather_ingredients` | What counts as leather when detecting leather equipment recipes (Binding Leather, `#forge:leather`, finished leather). |
-| `tannin_sources` | Items the vat accepts as tannin (bark, plus optional `#forge:bark` and tree bark from other mods). |
+| `leather_ingredients` | What counts as leather when detecting leather equipment recipes (Binding Leather, `#forge:leather` / `#c:leathers`, finished leather). |
+| `tannin_sources` | Items the vat accepts as tannin (bark, plus optional `#forge:bark`, `#c:bark`, and tree bark from other mods). |
 | `replaced_by_hides` | Drops removed from animals that drop a hide (leather, rabbit hide). |
 | `field_repairable` | Leather items scraps can patch even without bench data. |
 | `scale_backed` | Other mods' armor stitched over a leather backing (Ice and Fire's dragon-scale armor): the scale-backed finish values, no scrap repair. A piece made while tagged keeps that for good. |
@@ -410,7 +411,7 @@ Entity tag `immersive_tanning:carcass_animals` lists the animals a carcass tool 
 `immersive_tanning:resisted_by/heatproof`, `resisted_by/insulating` and `resisted_by/water_resistant` are the damage
 the built-in traits reduce.
 
-Binding Leather is in `#forge:leather`; the finished leathers are not (cut them into Binding Leather first).
+Binding Leather is in `#forge:leather` (Forge 1.20.1) and `#c:leathers` (NeoForge 1.21.1); the finished leathers are not (cut them into Binding Leather first).
 
 Block tag `immersive_tanning:bark_sources` (default `#minecraft:logs`) limits what the knife strips; the strip itself
 follows the axe's mapping, so modded logs work.
@@ -418,11 +419,11 @@ follows the axe's mapping, so modded logs work.
 ## For mod developers
 
 `ImmersiveTanningAPI.registerTraitEffect(id, effect)` adds a trait effect that datapacks can name.
-`ImmersiveTanningAPI.leatherwork(stack)` reads a piece's finish, Integrity, Workmanship and trait.
+`ImmersiveTanningAPI.leatherwork(stack)` reads a piece's finish, Integrity, Workmanship and trait (backed by the `immersive_tanning` root NBT tag on Forge 1.20.1 and `ModDataComponents` on NeoForge 1.21.1).
 `ImmersiveTanningAPI.playerMade(stack)` tells whether a player stitched it at the bench (the bench records the player;
 villager and loot leatherwork carry only a crafter's name). Everything else is implementation detail.
 
-Since 1.1.0, two Forge-bus events (server side, not cancellable) and two hooks exist for progression mods:
+Since 1.1.0, two gameplay-bus events (`MinecraftForge.EVENT_BUS` on Forge 1.20.1, `NeoForge.EVENT_BUS` on NeoForge 1.21.1; server side, not cancellable) and two hooks exist for progression mods:
 
 - `HideFleshedEvent`: posted when fleshing finishes (clean, finished roughly, or out of time under challenge timing),
   before the scraped hide is made. Carries the raw hide, the rack, whether time ran out (only ever with
@@ -440,6 +441,7 @@ Since 1.1.0, two Forge-bus events (server side, not cancellable) and two hooks e
 
 ## Building
 
+**Forge 1.20.1 (repository root, Java 17):**
 ```
 ./gradlew build                  # build/libs/immersive-tanning-<version>.jar
 ./gradlew runGameTestServer      # headless GameTests
@@ -451,6 +453,14 @@ python3 tools/generate_compat_recipes.py --check   # Ice and Fire recipes and sc
 ./gradlew runGameTestServer -PgeneticAnimals     # the GameTests with the pinned Genetic Animals release loaded
 ./gradlew geneticAnimalsJar && python3 tools/packtest/ultima_pack_test.py --genetic-animals --pack-mods jei-,butchery- --expect geneticanimals
                                  # the jar with Genetic Animals (and only the named pack jars) in a real instance
+```
+
+**NeoForge 1.21.1 (`neoforge-1.21.1/`, Java 21):**
+```
+cd neoforge-1.21.1
+./gradlew build                  # build/libs/immersive-tanning-neoforge-1.21.1-<version>.jar
+./gradlew runGameTestServer      # headless GameTests
+./gradlew test                   # JUnit unit tests
 ```
 
 Licensed under GPL-3.0.

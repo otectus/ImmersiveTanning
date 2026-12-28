@@ -95,7 +95,7 @@ public class LeatherworkersBenchBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.LEATHERWORKERS_BENCH.get(), LeatherworkersBenchBlockEntity::serverTick);
+        return null;
     }
 
     @Override

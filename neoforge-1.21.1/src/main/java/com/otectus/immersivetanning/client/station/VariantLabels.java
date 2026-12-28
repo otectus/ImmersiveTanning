@@ -72,6 +72,54 @@ public final class VariantLabels {
         return out;
     }
 
+    /**
+     * Variant labels keyed by recipe ID: distinguishes both different items sharing a hover name and multiple bench
+     * recipes producing the same item with distinct costs or auxiliary ingredients.
+     */
+    public static Map<ResourceLocation, Component> byEntry(List<com.otectus.immersivetanning.network.packet.BenchOffersPacket.Entry> entries) {
+        Map<Item, Component> itemLabels = of(entries.stream().map(com.otectus.immersivetanning.network.packet.BenchOffersPacket.Entry::result).toList());
+        Map<Item, List<com.otectus.immersivetanning.network.packet.BenchOffersPacket.Entry>> byItem = new LinkedHashMap<>();
+        for (var e : entries) {
+            byItem.computeIfAbsent(e.result().getItem(), k -> new ArrayList<>()).add(e);
+        }
+        Map<ResourceLocation, Component> out = new HashMap<>();
+        for (var e : entries) {
+            var siblings = byItem.get(e.result().getItem());
+            Component base = itemLabels.get(e.result().getItem());
+            if (siblings == null || siblings.size() < 2) {
+                if (base != null) out.put(e.recipe(), base);
+                continue;
+            }
+            String sub;
+            if (!e.auxiliary().isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < Math.min(2, e.auxiliary().size()); i++) {
+                    if (i > 0) sb.append(" + ");
+                    ItemStack aux = e.auxiliary().get(i);
+                    sb.append(aux.getHoverName().getString());
+                    if (aux.getCount() > 1) sb.append(" x").append(aux.getCount());
+                }
+                sub = sb.toString();
+            } else {
+                sub = e.leather() + " leather";
+            }
+            String full = base != null ? base.getString() + ", " + sub : sub;
+            out.put(e.recipe(), Component.literal(full));
+        }
+        Map<String, Integer> freq = new HashMap<>();
+        for (var e : entries) {
+            Component c = out.get(e.recipe());
+            if (c != null) freq.merge(e.result().getHoverName().getString() + "|" + c.getString(), 1, Integer::sum);
+        }
+        for (var e : entries) {
+            Component c = out.get(e.recipe());
+            if (c != null && freq.getOrDefault(e.result().getHoverName().getString() + "|" + c.getString(), 0) > 1) {
+                out.put(e.recipe(), Component.literal(e.recipe().toString()));
+            }
+        }
+        return out;
+    }
+
     private static String modName(String namespace) {
         return ModList.get().getModContainerById(namespace).map(c -> c.getModInfo().getDisplayName()).orElse(namespace);
     }

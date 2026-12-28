@@ -56,6 +56,8 @@ public class TannersRackRenderer implements BlockEntityRenderer<TannersRackBlock
     private static final float PX = 1F / 16F;
     private static final int GRID_U = 32;
     private static final int GRID_V = 24;
+    private final float[][][] drapePos = new float[GRID_V + 1][GRID_U + 1][3];
+    private final float[][][] framePos = new float[8][8][3];
     private final Font font;
 
     public TannersRackRenderer(BlockEntityRendererProvider.Context context) {
@@ -110,7 +112,7 @@ public class TannersRackRenderer implements BlockEntityRenderer<TannersRackBlock
 
     /** The drape grid over the canonical surface, with flesh in relief and a slight press under the blade. */
     private void drape(PoseStack pose, VertexConsumer buffer, FleshingSurface surface, int light, float pressU, float pressV) {
-        float[][][] pos = new float[GRID_V + 1][GRID_U + 1][];
+        float[][][] pos = drapePos;
         for (int r = 0; r <= GRID_V; r++) {
             float v = r / (float) GRID_V;
             float[] n = RackGeometry.fleshNormal(v);
@@ -126,7 +128,10 @@ public class TannersRackRenderer implements BlockEntityRenderer<TannersRackBlock
                     float d2 = du * du + dv * dv;
                     if (d2 < 1.5F) relief -= 0.12F * (1F - d2 / 1.5F);
                 }
-                pos[r][c] = new float[]{(p[0] + n[0] * relief) * PX, (p[1] + n[1] * relief) * PX, (p[2] + n[2] * relief) * PX};
+                float[] cell = pos[r][c];
+                cell[0] = (p[0] + n[0] * relief) * PX;
+                cell[1] = (p[1] + n[1] * relief) * PX;
+                cell[2] = (p[2] + n[2] * relief) * PX;
             }
         }
         MeshUtil.sheet(pose, buffer, pos, 0xFFFFFFFF, light, true);
@@ -270,7 +275,7 @@ public class TannersRackRenderer implements BlockEntityRenderer<TannersRackBlock
         sag += (1F - progress) * 0.3F;
         int rows = 8;
         int cols = 8;
-        float[][][] pos = new float[rows][cols][];
+        float[][][] pos = framePos;
         boolean still = ClientConfig.get(ClientConfig.CAMERA_MODE) == ClientConfig.CameraMode.REDUCED_MOTION;
         for (int r = 0; r < rows; r++) {
             float v = r / (float) (rows - 1);
@@ -283,7 +288,10 @@ public class TannersRackRenderer implements BlockEntityRenderer<TannersRackBlock
                 // A wet supple hide stirs a little; a taut one does not.
                 float stir = !still && progress < 1F ? (2F - tension) * 0.03F * Mth.sin(clock * 1.3F + u * 3F) * v : 0F;
                 float z = 8F - bulge * Mth.sin(v * Mth.PI) * across + stir;
-                pos[r][c] = new float[]{x * PX, y * PX, z * PX};
+                float[] cell = pos[r][c];
+                cell[0] = x * PX;
+                cell[1] = y * PX;
+                cell[2] = z * PX;
             }
         }
         int tint = color;

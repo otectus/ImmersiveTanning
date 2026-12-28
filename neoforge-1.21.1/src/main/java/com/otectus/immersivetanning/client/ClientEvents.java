@@ -70,8 +70,7 @@ public final class ClientEvents {
         }
         if (policy.isScaleBacked()) lines.add(Component.translatable("tooltip.immersive_tanning.scale_backed").withStyle(ChatFormatting.GRAY));
         boolean damageable = stack.isDamageableItem();
-        Equipable equipable = Equipable.get(stack);
-        boolean armorSlot = equipable != null && equipable.getEquipmentSlot().getType() == EquipmentSlot.Type.HUMANOID_ARMOR;
+        boolean armorSlot = com.otectus.immersivetanning.effect.LeatherworkEffects.humanoidArmorSlot(stack) != null;
         boolean recordOnly = !damageable && !armorSlot;
         if (recordOnly) lines.add(Component.translatable("tooltip.immersive_tanning.record_only").withStyle(ChatFormatting.DARK_GRAY));
         if (Screen.hasShiftDown()) {
@@ -80,7 +79,7 @@ public final class ClientEvents {
             if (damageable) {
                 lines.add(Component.translatable("tooltip.immersive_tanning.durability", percent(policy.durability(data))).withStyle(ChatFormatting.DARK_GRAY));
             }
-            boolean wearable = stack.getItem() instanceof ArmorItem;
+            boolean wearable = armorSlot;
             boolean patchable = FieldRepair.isRepairable(stack);
             switch (finish) {
                 case SUPPLE -> {
@@ -118,7 +117,9 @@ public final class ClientEvents {
                     }
                 }
             }
-            if (data.trait() != null && !recordOnly) lines.add(data.trait().effectDescription());
+            if (data.trait() != null && (armorSlot || (damageable && com.otectus.immersivetanning.trait.TraitEffects.TOUGH.equals(data.trait().effect())))) {
+                lines.add(data.trait().effectDescription());
+            }
             if (wearable) lines.add(Component.translatable("tooltip.immersive_tanning.per_piece").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             if (patchable) lines.add(Component.translatable("tooltip.immersive_tanning.field_repairable").withStyle(ChatFormatting.DARK_GRAY));
             else if (policy.isScaleBacked()) lines.add(Component.translatable("tooltip.immersive_tanning.scale_backed_repair").withStyle(ChatFormatting.DARK_GRAY));

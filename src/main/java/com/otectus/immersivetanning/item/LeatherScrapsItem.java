@@ -28,9 +28,21 @@ public class LeatherScrapsItem extends Item {
     public boolean overrideStackedOnOther(ItemStack scraps, Slot slot, ClickAction action, Player player) {
         if (action != ClickAction.SECONDARY || !slot.allowModification(player)) return false;
         ItemStack target = slot.getItem();
-        if (!FieldRepair.isRepairable(target) || !target.isDamaged()) return false;
+        if (target.isEmpty() || !target.isDamageableItem()) return false;
+        if (!FieldRepair.isRepairable(target)) {
+            if (!player.level().isClientSide && target.isDamaged() && com.otectus.immersivetanning.leather.LeatherworkData.has(target)) {
+                com.otectus.immersivetanning.util.Feedback.info(player, "scraps_cannot_patch", target.getHoverName());
+            }
+            return false;
+        }
+        if (!target.isDamaged()) return false;
         ItemStack awl = FieldRepair.findAwl(player);
-        if (awl == null) return false;
+        if (awl == null) {
+            if (!player.level().isClientSide) {
+                com.otectus.immersivetanning.util.Feedback.fail(player, "need_awl_repair");
+            }
+            return false;
+        }
         if (FieldRepair.repair(player, target, scraps, awl)) slot.setChanged();
         return true;
     }

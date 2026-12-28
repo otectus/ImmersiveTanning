@@ -2,6 +2,8 @@ package com.otectus.immersivetanning.test;
 
 import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
+import com.otectus.immersivetanning.config.ServerConfig;
+import com.otectus.immersivetanning.effect.LeatherworkEffects;
 import com.otectus.immersivetanning.hide.HideData;
 import com.otectus.immersivetanning.hide.HideItems;
 import com.otectus.immersivetanning.hide.HideSize;
@@ -25,12 +27,16 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.horse.Donkey;
+import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
@@ -250,6 +256,102 @@ public final class CompatGameTests {
             if (offer != null) out.add(offer);
         }
         return out;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void mobCargoAndEquipmentAreProtectedOnDeath(GameTestHelper h) {
+        FakePlayer player = TestSupport.player(h);
+        Donkey donkey = h.spawn(EntityType.DONKEY, TestSupport.STATION.above());
+        donkey.setTamed(true);
+        donkey.getSlot(499).set(new ItemStack(Items.CHEST));
+        ItemStack packLeather = new ItemStack(Items.LEATHER, 2);
+        packLeather.setHoverName(Component.literal("Pack Leather"));
+        ItemStack carriedHide = new ItemStack(ModItems.rawHide(HideSize.SMALL), 1);
+        donkey.getSlot(500).set(packLeather.copy());
+        donkey.getSlot(501).set(carriedHide.copy());
+
+        Zombie zombie = h.spawn(EntityType.ZOMBIE, TestSupport.STATION.east(2).above());
+        ItemStack heldLeather = new ItemStack(Items.LEATHER, 1);
+        heldLeather.setHoverName(Component.literal("Worn Leather"));
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, heldLeather.copy());
+        zombie.setDropChance(EquipmentSlot.MAINHAND, 1.0F);
+
+        donkey.hurt(h.getLevel().damageSources().playerAttack(player), 1000F);
+        zombie.hurt(h.getLevel().damageSources().playerAttack(player), 1000F);
+
+        h.runAfterDelay(2, () -> {
+            List<ItemEntity> drops = h.getEntities(EntityType.ITEM, TestSupport.STATION, 5);
+            boolean keptPackLeather = drops.stream().anyMatch(e -> e.getItem().is(Items.LEATHER)
+                    && e.getItem().getCount() == 2 && "Pack Leather".equals(e.getItem().getHoverName().getString()));
+            boolean keptCarriedHide = drops.stream().anyMatch(e -> e.getItem().is(ModItems.rawHide(HideSize.SMALL)));
+            boolean droppedOwnHide = drops.stream().anyMatch(e -> e.getItem().is(ModItems.rawHide(HideSize.LARGE)));
+            boolean keptHeldLeather = drops.stream().anyMatch(e -> e.getItem().is(Items.LEATHER)
+                    && "Worn Leather".equals(e.getItem().getHoverName().getString()));
+            h.assertTrue(keptPackLeather, "Donkey's chested vanilla leather is preserved untouched, got " + drops.stream().map(ItemEntity::getItem).toList());
+            h.assertTrue(keptCarriedHide && droppedOwnHide, "Donkey keeps its carried small hide AND drops its own biological large hide");
+            h.assertTrue(keptHeldLeather, "Zombie's held vanilla leather is preserved untouched");
+            drops.forEach(ItemEntity::discard);
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void lsoThermalBonusFollowsTraitWorkmanshipAndConfig(GameTestHelper h) {
+        ItemStack boots = new ItemStack(Items.LEATHER_BOOTS);
+        TraitRef insulating = HideTraitLoader.get(ImmersiveTanning.id("insulating"));
+        TraitRef heatproof = HideTraitLoader.get(ImmersiveTanning.id("heatproof"));
+        TraitRef water = HideTraitLoader.get(ImmersiveTanning.id("water_resistant"));
+        boolean origEnabled = ServerConfig.LSO_ENABLED.get();
+        boolean origScaled = ServerConfig.LSO_SCALE_WITH_WORKMANSHIP.get();
+        try {
+            ServerConfig.LSO_ENABLED.set(true);
+            ServerConfig.LSO_SCALE_WITH_WORKMANSHIP.set(true);
+            LeatherworkData insHigh = new LeatherworkData(Finish.HARNESS, 90, 100, insulating, "Tester");
+            LeatherworkData insLow = new LeatherworkData(Finish.HARNESS, 20, 10, insulating, "Tester");
+            double coldHigh = LeatherworkEffects.thermalResistanceBonus(boots, insHigh, TraitEffects.INSULATING);
+            double coldLow = LeatherworkEffects.thermalResistanceBonus(boots, insLow, TraitEffects.INSULATING);
+            h.assertTrue(coldHigh > coldLow && coldLow > 0.0, "Insulating cold bonus scales with workmanship: " + coldHigh + " vs " + coldLow);
+            h.assertTrue(LeatherworkEffects.thermalResistanceBonus(boots, insHigh, TraitEffects.HEATPROOF) == 0.0, "Insulating grants no heat resistance");
+
+            LeatherworkData heatData = new LeatherworkData(Finish.HARDENED, 80, 90, heatproof, "Tester");
+            h.assertTrue(LeatherworkEffects.thermalResistanceBonus(boots, heatData, TraitEffects.HEATPROOF) > 0.0
+                    && LeatherworkEffects.thermalResistanceBonus(boots, heatData, TraitEffects.INSULATING) == 0.0, "Heatproof grants heat resistance only");
+
+            LeatherworkData waterData = new LeatherworkData(Finish.SUPPLE, 80, 90, water, "Tester");
+            h.assertTrue(LeatherworkEffects.thermalResistanceBonus(boots, waterData, TraitEffects.INSULATING) == 0.0
+                    && LeatherworkEffects.thermalResistanceBonus(boots, waterData, TraitEffects.HEATPROOF) == 0.0, "Water-Resistant grants no thermal attribute");
+
+            ServerConfig.LSO_SCALE_WITH_WORKMANSHIP.set(false);
+            double flatHigh = LeatherworkEffects.thermalResistanceBonus(boots, insHigh, TraitEffects.INSULATING);
+            double flatLow = LeatherworkEffects.thermalResistanceBonus(boots, insLow, TraitEffects.INSULATING);
+            h.assertTrue(Math.abs(flatHigh - flatLow) < 1.0E-6, "Flat thermal bonus ignores workmanship when scaling is disabled");
+
+            ServerConfig.LSO_ENABLED.set(false);
+            h.assertTrue(LeatherworkEffects.thermalResistanceBonus(boots, insHigh, TraitEffects.INSULATING) == 0.0, "Disabling LSO compat zeros thermal bonuses");
+        } finally {
+            ServerConfig.LSO_ENABLED.set(origEnabled);
+            ServerConfig.LSO_SCALE_WITH_WORKMANSHIP.set(origScaled);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void saddleInteractPreservesLeatherworkData(GameTestHelper h) {
+        Horse horse = h.spawn(EntityType.HORSE, TestSupport.STATION.above());
+        horse.setTamed(true);
+        FakePlayer player = TestSupport.player(h);
+        ItemStack saddle = new ItemStack(Items.SADDLE);
+        new LeatherworkData(Finish.HARNESS, 92, 95, HideTraitLoader.get(ImmersiveTanning.id("tough")), "Saddler").apply(saddle);
+        player.setItemInHand(InteractionHand.MAIN_HAND, saddle);
+        player.interactOn(horse, InteractionHand.MAIN_HAND);
+        ItemStack equipped = horse.getSlot(400).get();
+        LeatherworkData data = LeatherworkData.get(equipped).orElse(null);
+        h.assertTrue(horse.isSaddled() && equipped.is(Items.SADDLE) && data != null
+                && data.finish() == Finish.HARNESS && data.integrity() == 92 && data.workmanship() == 95
+                && data.trait() != null && data.trait().id().equals(ImmersiveTanning.id("tough")),
+                "Right-clicking a tamed horse with a crafted saddle preserves its LeatherworkData");
+        horse.discard();
+        h.succeed();
     }
 
     private CompatGameTests() {}

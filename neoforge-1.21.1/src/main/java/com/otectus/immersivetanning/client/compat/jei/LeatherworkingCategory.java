@@ -96,9 +96,8 @@ public class LeatherworkingCategory implements IRecipeCategory<LeatherworkingRec
         }
         boolean scaleBacked = LeatherworkProfile.of(recipe.result()) == LeatherworkProfile.SCALE_BACKED;
         // Neither worn nor wearing out (saddles, horse armor, animal tack): the finish and quality only record the making.
-        net.minecraft.world.item.Equipable eq = net.minecraft.world.item.Equipable.get(recipe.result());
         boolean recordOnly = !recipe.result().isDamageableItem()
-                && (eq == null || eq.getEquipmentSlot().getType() != net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR);
+                && com.otectus.immersivetanning.effect.LeatherworkEffects.humanoidArmorSlot(recipe.result()) == null;
         builder.addSlot(RecipeIngredientRole.OUTPUT, outputX(), PROCESS_Y)
                 .addItemStack(recipe.result())
                 .setBackground(outputSlot, -5, -5)

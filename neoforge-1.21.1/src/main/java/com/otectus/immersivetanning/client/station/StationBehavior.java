@@ -184,14 +184,22 @@ public abstract class StationBehavior {
         return best;
     }
 
-    /** Moves the keyboard selection to the next target and returns its point on the GUI. */
+    /** Moves the keyboard selection to the next enabled target or HUD button and returns its point on the GUI. */
     @Nullable
     public float[] cycle(int direction) {
-        List<Target> list = new ArrayList<>(targets());
-        list.removeIf(t -> !t.enabled());
-        if (list.isEmpty()) return null;
-        keyboardTarget = Math.floorMod(keyboardTarget + direction, list.size());
-        return PointerRay.projectLocal(pos, facing, list.get(keyboardTarget).center());
+        List<float[]> points = new ArrayList<>();
+        for (Target t : targets()) {
+            if (!t.enabled()) continue;
+            float[] p = PointerRay.projectLocal(pos, facing, t.center());
+            if (p != null) points.add(p);
+        }
+        for (Hud.Button b : hudButtons()) {
+            if (!b.enabled()) continue;
+            points.add(new float[]{b.x() + b.w() * 0.5F, b.y() + b.h() * 0.5F});
+        }
+        if (points.isEmpty()) return null;
+        keyboardTarget = Math.floorMod(keyboardTarget + direction, points.size());
+        return points.get(keyboardTarget);
     }
 
     @Nullable

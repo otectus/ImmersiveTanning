@@ -48,6 +48,8 @@ Right-click the **Leatherworker's Bench** to lean in and begin crafting. Make su
 
 ### 1. Choose a pattern in the Pattern Book
 
+![Leatherworker's Bench Pattern Book interface displaying filter tabs and armor pattern blueprints](/screenshots/docs/immersive-tanning/leatherworkers-pattern-book-screen.webp "Browse craftable blueprints, leather finish groups, and work summaries in the Pattern Book.")
+
 Click the **Pattern Book** sitting on the left of the bench:
 - **Sorting & filtering:** Craftable patterns appear first. Filter by **All**, **Armor**, **Tack**, **Other**, or **★ (Favorites)**, or type in the search box.
 - **Variant labels:** When multiple items share a hover name (such as Ice and Fire's 12 dragon-scale armor colors), the book appends the variant name (e.g., `(Red)`).
@@ -116,7 +118,7 @@ Leatherwork can be patched with **Leather Scraps** and an **Awl**—preserving *
 2. **Field Awl repair:** Hold an **Awl** in your hand and hold right-click (`1.2` seconds) while carrying Leather Scraps to patch the most worn leather piece you are currently wearing (head, chest, legs, feet, or offhand).
 3. **Bench patch:** Hold a damaged leather piece and click the mat on an idle **Leatherworker's Bench** (with Leather Scraps in your inventory). It takes up to **8 scraps** at once, seats a repair patch, and stitches 8 quick seams—awarding the full repair across all consumed scraps with 1 awl wear total.
 
-Each scrap restores **20% of maximum durability** by default (`repairFractionPerScrap = 0.2`), doubled to **40% per scrap** on **Harness** pieces. Vanilla leather armor (and items in `#immersive_tanning:field_repairable`) can also be scrap-repaired even without bench metadata. **Scale-backed** armor (dragon-scale armor) cannot be repaired with scraps by default—mend it on an anvil with its own scales instead.
+Each scrap restores **20% of maximum durability** by default (`repairFractionPerScrap = 0.2`), doubled to **40% per scrap** on **Harness** pieces. Vanilla leather armor (and items in `#immersive_tanning:field_repairable`) can also be scrap-repaired even without bench metadata (NBT on Forge 1.20.1 / data components on NeoForge 1.21.1). **Scale-backed** armor (dragon-scale armor) cannot be repaired with scraps by default—mend it on an anvil with its own scales instead.
 
 ## Views, multiplayer, and accessibility
 

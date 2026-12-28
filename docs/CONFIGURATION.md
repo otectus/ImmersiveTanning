@@ -1,6 +1,6 @@
 # Configuration
 
-Immersive Tanning uses two Forge TOML configuration files.
+Immersive Tanning uses two TOML configuration files on both **Forge 1.20.1** (`ForgeConfigSpec`) and **NeoForge 1.21.1** (`ModConfigSpec`), with identical section names, keys, defaults, and valid ranges across both platforms.
 
 | File | Location | Scope | Changes take effect |
 |---|---|---|---|
@@ -190,7 +190,7 @@ Client settings control camera, feel, tooltips, and accessibility without changi
 | `highContrastMinigames` | Boolean | `false` | — | Increases outline and guide contrast during station work. |
 | `colorblindSafeColors` | Boolean | `false` | — | Uses a blue/orange palette instead of green/red for alignment and tension cues. |
 | `largeMinigameMarkers` | Boolean | `false` | — | *Legacy 1.2 setting; use `focus.largeTargets` instead.* |
-| `timingCueSounds` | Boolean | `true` | — | Plays subtle audio cues on panel alignment snap and clean stitch pull band entry. |
+| `timingCueSounds` | Boolean | `true` | — | Plays subtle confirmation sounds for accepted cuts, panel seats/alignment snaps, and clean stitch tension. |
 | `soundCueVolume` | Double | `0.8` | `0.0 – 1.0` | Volume multiplier for station audio cues. |
 | `feedbackLabelMs` | Int | `2500` | `500 – 10000` | Milliseconds a finished score breakdown stays visible. |
 | `stationNotices` | Boolean | `true` | — | Shows station status and errors stacked above the hotbar; `false` sends them to the vanilla action bar. |

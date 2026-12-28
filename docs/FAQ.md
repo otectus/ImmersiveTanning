@@ -1,5 +1,13 @@
 # FAQ and troubleshooting
 
+## Installation, versions, and datapacks
+
+**Which Minecraft versions and mod loaders are supported?**
+Immersive Tanning **1.4.1** is available for **Minecraft 1.20.1 on Forge `47.0+`** (Java 17, `immersive-tanning-1.4.1.jar`) and **Minecraft 1.21.1 on NeoForge `21.1.150+`** (Java 21, `immersive-tanning-neoforge-1.21.1-1.4.1.jar`). Neither edition requires any external library mod.
+
+**Why is my custom 1.20.1 datapack recipe or tag ignored on NeoForge 1.21.1?**
+Minecraft 1.21.1 renamed vanilla datapack folders to singular (`data/<namespace>/recipe/` and `tags/item/` instead of `recipes/` and `tags/items/`), NeoForge recipe conditions use `"neoforge:conditions"` (`neoforge:mod_loaded`, `neoforge:item_exists`), and `immersive_tanning:leatherworking` outputs use `"result": { "id": "<modid>:<item>" }` instead of `"item"`. Custom `immersive_tanning/{hide_sources,hide_traits,work_patterns,seam_patterns}/` folders stay identical across both versions. See [Pack authors and API](PACK_AUTHORS.md).
+
 ## Hides, drops, and tanning
 
 **Why did animals stop dropping vanilla leather?**
@@ -69,13 +77,13 @@ Another camera, shader, or first-person mod moved the camera while Immersive Tan
 Racks and benches belong to whoever started working them so teammates cannot accidentally overwrite your score or take your materials. Click **Hand off** in the top-right corner of the station view to let the next player take over.
 
 **Why does multiplayer reject a 1.2 client on a 1.3/1.4 server?**
-Immersive Tanning 1.3.0+ uses network protocol **`3`** for server-authoritative hands-on stations. Both client and server must run `1.3.x` or `1.4.x` (ideally matching `1.4.0`).
+Immersive Tanning 1.3.0+ uses network protocol **`3`** for server-authoritative hands-on stations. Both client and server must run `1.3.x` or `1.4.x` (ideally matching `1.4.1`) on the same Minecraft and loader edition.
 
 ## Reporting a problem
 
 When opening an issue or bug report, please include:
 
 1. Output from **`/immersive_tanning report`** (and **`/immersive_tanning inspect <entity>`** if the issue involves entity hide drops).
-2. Your Minecraft version, Forge version, Immersive Tanning version, and relevant mod list (especially Genetic Animals, Butchery, Ice and Fire, ModernFix, FastSuite, or camera mods).
+2. Your Minecraft version (`1.20.1` or `1.21.1`), Forge or NeoForge version, Immersive Tanning version (`1.4.1`), and relevant mod list (especially Genetic Animals, Butchery, Ice and Fire, ModernFix, FastSuite, or camera mods).
 3. Any edits in `serverconfig/immersive_tanning-server.toml`, `config/immersive_tanning-client.toml`, or custom datapacks.
 4. `logs/latest.log` showing any warnings or errors (invalid hide sources and work patterns are logged and listed in `/immersive_tanning report`).

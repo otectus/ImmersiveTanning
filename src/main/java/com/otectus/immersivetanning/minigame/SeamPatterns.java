@@ -17,6 +17,7 @@ import java.util.Set;
 public class SeamPatterns extends SimpleJsonResourceReloadListener {
     private static final Gson GSON = new Gson();
     private static volatile Map<ResourceLocation, StitchPattern> patterns = Map.of();
+    private static volatile Map<ResourceLocation, String> failures = Map.of();
 
     public SeamPatterns() {
         super(GSON, "immersive_tanning/seam_patterns");
@@ -25,15 +26,23 @@ public class SeamPatterns extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
         Map<ResourceLocation, StitchPattern> loaded = new LinkedHashMap<>();
+        Map<ResourceLocation, String> failed = new LinkedHashMap<>();
         files.forEach((id, element) -> {
             try {
                 loaded.put(id, StitchPattern.fromJson(id, GsonHelper.convertToJsonObject(element, "seam pattern")));
             } catch (RuntimeException e) {
-                ImmersiveTanning.LOGGER.error("Skipping seam pattern {}: {}", id, e.getMessage());
+                String why = java.util.Objects.requireNonNullElse(e.getMessage(), e.getClass().getSimpleName());
+                failed.put(id, why);
+                ImmersiveTanning.LOGGER.error("Skipping seam pattern {}: {}", id, why);
             }
         });
         patterns = Map.copyOf(loaded);
-        ImmersiveTanning.LOGGER.info("Loaded {} seam patterns", loaded.size());
+        failures = Map.copyOf(failed);
+        ImmersiveTanning.LOGGER.info("Loaded {} seam patterns{}", loaded.size(), failed.isEmpty() ? "" : " (" + failed.size() + " skipped)");
+    }
+
+    public static Map<ResourceLocation, String> failures() {
+        return failures;
     }
 
     public static Set<ResourceLocation> ids() {

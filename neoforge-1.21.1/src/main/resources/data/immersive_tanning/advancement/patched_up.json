@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:stitch_in_time",
   "display": {
     "icon": {
-      "item": "immersive_tanning:leather_scraps"
+      "id": "immersive_tanning:leather_scraps"
     },
     "title": {
       "translate": "advancements.immersive_tanning.patched_up.title"

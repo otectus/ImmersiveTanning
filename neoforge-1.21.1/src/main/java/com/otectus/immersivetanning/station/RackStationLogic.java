@@ -79,6 +79,7 @@ public final class RackStationLogic {
         work.reserveKnife(knife);
         FleshingSurface surface = work.surface();
         long now = Util.getMillis();
+        if (ServerConfig.get(ServerConfig.CHALLENGE_TIMING)) work.tickChallenge(now, p.has(WorkAction.BEGIN));
         float budget = lease.unthrottled() ? FleshingWork.MAX_BUDGET : work.refillBudget(now);
         float before = surface.coverage();
         int accepted = 0;
@@ -133,6 +134,12 @@ public final class RackStationLogic {
         FleshingWork work = rack.work();
         if (rack.mode() != TannersRackBlockEntity.Mode.RAW || work == null) return Reply.refused(StationAckPacket.WRONG_STAGE);
         if (!work.ownedBy(player.getUUID())) return Reply.refused(StationAckPacket.NOT_OWNER);
+        int knife = WorkRules.findTool(player, WorkRules::isKnife, work.knifeSlot());
+        if (knife < 0) {
+            Feedback.fail(player, "need_knife");
+            return Reply.refused(StationAckPacket.NO_TOOL);
+        }
+        work.reserveKnife(knife);
         if (!work.surface().canFinishRoughly()) {
             Feedback.fail(player, "finish_roughly_more");
             return Reply.refused(StationAckPacket.REFUSED);
@@ -201,6 +208,7 @@ public final class RackStationLogic {
                     player.level().playSound(null, rack.getBlockPos(), ModSounds.BENCH_FINISH.get(), SoundSource.BLOCKS, 0.8F, 1.1F);
                     ModAdvancements.award(player, ModAdvancements.FINISHED);
                 } else {
+                    if (rack.hide() == null || !fits(player, ModItems.WET_TANNED_HIDE.get().create(rack.hide()))) return false;
                     stack = rack.takeWet();
                 }
             }

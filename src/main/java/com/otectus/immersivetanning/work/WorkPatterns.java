@@ -44,9 +44,10 @@ public class WorkPatterns extends SimpleJsonResourceReloadListener {
             try {
                 loaded.put(id, WorkPattern.fromJson(id, GsonHelper.convertToJsonObject(element, "work pattern")));
             } catch (RuntimeException e) {
-                failed.put(id, e.getMessage());
+                String why = java.util.Objects.requireNonNullElse(e.getMessage(), e.getClass().getSimpleName());
+                failed.put(id, why);
                 ImmersiveTanning.LOGGER.error("Skipping work pattern {} (data/{}/immersive_tanning/work_patterns/{}.json): {}",
-                        id, id.getNamespace(), id.getPath(), e.getMessage());
+                        id, id.getNamespace(), id.getPath(), why);
             }
         });
         patterns = Map.copyOf(loaded);

@@ -1,6 +1,6 @@
 # Immersive Tanning documentation
 
-Immersive Tanning turns leather from a flat mob drop into a hands-on craft on Minecraft Forge 1.20.1.
+Immersive Tanning (**1.4.1**) turns leather from a flat mob drop into a hands-on craft on **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)**, with zero mandatory external dependencies.
 
 ## For players
 
@@ -20,5 +20,5 @@ Read these roughly in order the first time; each page stands on its own as a ref
 |---|---|
 | [Commands](COMMANDS.md) | Operator diagnostics (`/immersive_tanning report`, `inspect`, and `advance`) |
 | [Configuration](CONFIGURATION.md) | Complete reference for `immersive_tanning-server.toml` and `immersive_tanning-client.toml` |
-| [Compatibility](COMPATIBILITY.md) | Genetic Animals, Butchery, Ice and Fire, creature/equipment mods, JEI, Jade, performance mods, and multiplayer |
-| [Pack authors and API](PACK_AUTHORS.md) | Datapack schemas (hide sources, traits, mounting, bench recipes, work patterns), tags, loot functions, upgrades, and Java API |
+| [Compatibility](COMPATIBILITY.md) | Forge 1.20.1 vs NeoForge 1.21.1 differences, Genetic Animals, Butchery, Ice and Fire, JEI, Jade, performance mods, and multiplayer |
+| [Pack authors and API](PACK_AUTHORS.md) | Datapack schemas (1.20.1 & 1.21.1 paths, hide sources, traits, mounting, bench recipes, work patterns), tags, NBT/data components, and Java API |

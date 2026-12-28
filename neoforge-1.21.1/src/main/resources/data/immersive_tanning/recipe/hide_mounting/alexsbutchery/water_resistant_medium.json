@@ -1,0 +1,19 @@
+{
+  "type": "immersive_tanning:hide_mounting",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "alexsbutchery"
+    }
+  ],
+  "ingredient": [
+    {
+      "item": "alexsbutchery:seal_skin"
+    },
+    {
+      "item": "alexsbutchery:caiman_hide"
+    }
+  ],
+  "size": "medium",
+  "trait": "immersive_tanning:water_resistant"
+}

@@ -127,6 +127,10 @@
     {
       "id": "butchery:bat_carcass",
       "required": false
+    },
+    {
+      "id": "#alexsbutchery:carcasses",
+      "required": false
     }
   ]
 }

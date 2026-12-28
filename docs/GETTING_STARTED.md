@@ -8,17 +8,17 @@ Instead of opening GUIs, you lean your camera right over the **Tanner's Rack**, 
 
 ## Requirements
 
-Immersive Tanning **1.4.0** is standalone on Minecraft Forge 1.20.1 and has **no mandatory library or UI dependencies**.
+Immersive Tanning **1.4.1** is standalone on **Minecraft Forge 1.20.1** and **NeoForge 1.21.1** and has **no mandatory library or UI dependencies**.
 
-| Requirement | Version | Side | Notes |
-|---|---|---|---|
-| Minecraft | `1.20.1` | Both | Required (`[1.20.1,1.20.2)`) |
-| Minecraft Forge | `47.0+` (tested on `47.4.23`) | Both | Required (`[47,)`) |
-| Java | `17` | Both | Required |
-| JEI (optional) | `15.0+` (tested on `15.20.0.135`) | Client & Server | Adds *Tannery* and *Leatherworking* categories, info pages, and **Prepare at bench** |
-| Jade (optional) | `11.13` (1.20.1) | Both | Shows station progress, hide wait reasons, operator, and output pad status |
+| Platform | Immersive Tanning JAR | Minecraft | Loader | Java | Optional JEI / Jade |
+|---|---|---|---|---|---|
+| **Forge 1.20.1** | `immersive-tanning-1.4.1.jar` | `1.20.1` (`[1.20.1,1.20.2)`) | Forge `47.0+` (tested on `47.4.23`) | `17` | JEI `15.0+` (`15.20.0.135`), Jade `11.13` |
+| **NeoForge 1.21.1** | `immersive-tanning-neoforge-1.21.1-1.4.1.jar` | `1.21.1` (`[1.21.1,1.22)`) | NeoForge `21.1.150+` (tested on `21.1.268`) | `21` | JEI `19.0+` (`19.44.0.403`), Jade `15.0+` |
 
-In multiplayer, **both client and server** must run Immersive Tanning with matching network protocol (`3`). See [Compatibility](COMPATIBILITY.md) for optional integrations with Genetic Animals, Butchery, Ice and Fire, Alex's Mobs, Lycanites Mobs, Farmer's Delight, and more.
+- **Sides & multiplayer:** Required on **both client and server**, running the same Minecraft/loader edition and matching network protocol (`3`).
+- **JEI (optional):** Adds *Tannery* and *Leatherworking* recipe categories, item info pages, and the **Prepare at bench** shortcut.
+- **Jade (optional):** Shows live station progress, hide wait reasons, active operator/owner, and output pad status.
+- See [Compatibility](COMPATIBILITY.md) for optional integrations with Genetic Animals, Butchery, Ice and Fire, Alex's Mobs, Lycanites Mobs, Farmer's Delight, and more.
 
 ## Controls at a station
 

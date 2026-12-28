@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:a_fine_finish",
   "display": {
     "icon": {
-      "item": "immersive_tanning:awl"
+      "id": "immersive_tanning:awl"
     },
     "title": {
       "translate": "advancements.immersive_tanning.stitch_in_time.title"

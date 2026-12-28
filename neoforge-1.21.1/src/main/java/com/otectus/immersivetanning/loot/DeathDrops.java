@@ -37,10 +37,10 @@ public final class DeathDrops {
         this.carcass = carcass;
     }
 
-    /** A record for this death, or null for entities whose drops need none (everything but Genetic Animals). */
+    /** A record for this death on any server-side non-player living entity, distinguishing natural drops from carried cargo. */
     @Nullable
     public static DeathDrops begin(LivingEntity entity) {
-        if (entity.level().isClientSide || !GeneticAnimals.owns(entity.getType())) return null;
+        if (entity.level().isClientSide || entity instanceof net.minecraft.world.entity.player.Player) return null;
         return new DeathDrops(carcassSpawned(entity));
     }
 

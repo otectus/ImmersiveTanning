@@ -36,6 +36,12 @@ public class LeatherConversionRecipe extends CustomRecipe {
 
     @Override
     public ItemStack assemble(CraftingContainer container, RegistryAccess access) {
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (!stack.isEmpty() && stack.is(Items.LEATHER)) {
+                return com.otectus.immersivetanning.leather.BindingLeather.replace(stack.copyWithCount(1));
+            }
+        }
         return new ItemStack(ModItems.BINDING_LEATHER.get());
     }
 

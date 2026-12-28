@@ -72,7 +72,7 @@ public final class BenchStationLogic {
 
     public static Reply handle(ServerPlayer player, LeatherworkersBenchBlockEntity bench, StationLease lease, StationCommandPacket p) {
         LeatherworkJob job = bench.job();
-        if (job != null && p.job() != 0 && p.job() != job.id() && touchesJob(p.action())) return Reply.refused(StationAckPacket.STALE);
+        if (job != null && p.job() != job.id() && touchesJob(p.action())) return Reply.refused(StationAckPacket.STALE);
         return switch (p.action()) {
             case BENCH_OFFERS -> {
                 WorkNet.to(player, offers(player, bench));
@@ -146,9 +146,15 @@ public final class BenchStationLogic {
             Feedback.fail(player, "bench_busy");
             return false;
         }
+        if (bench.hasOutput() && !bench.mayCollect(player)) {
+            Feedback.fail(player, "output_belongs_to", bench.outputOwnerName());
+            return false;
+        }
         LeatherworkingRecipe recipe = recipeId == null ? null : TanningData.current().recipe(recipeId);
         if (recipe == null) {
-            Feedback.fail(player, "recipe_unavailable");
+            String disabledReason = TanningData.current().disabledBenchReason(recipeId);
+            if (disabledReason != null) Feedback.fail(player, "recipe_disabled_reason", disabledReason);
+            else Feedback.fail(player, "recipe_unavailable");
             return false;
         }
         Optional<Component> denied = ImmersiveTanningAPI.recipeDenial(player, recipe);
@@ -160,16 +166,28 @@ public final class BenchStationLogic {
             Feedback.fail(player, "collect_first");
             return false;
         }
+        List<LeatherStock.Group> allGroups = LeatherStock.groups(player);
         LeatherStock.Group group = null;
-        for (LeatherStock.Group g : LeatherStock.groups(player)) {
+        for (LeatherStock.Group g : allGroups) {
             if (g.finish() == finish && (g.trait() == null ? traitId == null : g.trait().id().equals(traitId))) group = g;
         }
         if (group == null || group.count() < recipe.leather()) {
-            Feedback.fail(player, "need_more_leather");
+            if (allGroups.isEmpty()) {
+                boolean hasBinding = player.getInventory().countItem(ModItems.BINDING_LEATHER.get()) > 0
+                        || player.getInventory().countItem(net.minecraft.world.item.Items.LEATHER) > 0;
+                Feedback.fail(player, hasBinding ? "need_finished_not_binding" : "need_leather");
+            } else {
+                Feedback.fail(player, "need_group_leather", recipe.leather(), finish.displayName(), group == null ? 0 : group.count());
+            }
             return false;
         }
         if (!AuxInventory.hasAll(player, recipe.auxiliary(), -1)) {
-            Feedback.fail(player, "missing_auxiliary");
+            AuxiliaryIngredient missing = AuxInventory.firstMissing(player, recipe.auxiliary(), -1);
+            if (missing != null && !missing.displayStack().isEmpty()) {
+                Feedback.fail(player, "missing_auxiliary_named", missing.displayStack().getHoverName(), missing.count());
+            } else {
+                Feedback.fail(player, "missing_auxiliary");
+            }
             return false;
         }
         List<ItemStack> leather = LeatherStock.take(player, finish, group.trait(), recipe.leather());
@@ -374,6 +392,10 @@ public final class BenchStationLogic {
             Feedback.fail(player, "need_awl");
             return false;
         }
+        if (bench.hasOutput() && !bench.mayCollect(player)) {
+            Feedback.fail(player, "output_belongs_to", bench.outputOwnerName());
+            return false;
+        }
         if (!bench.outputRoom(4)) {
             Feedback.fail(player, "collect_first");
             return false;
@@ -408,12 +430,20 @@ public final class BenchStationLogic {
         BlockPos pos = bench.getBlockPos();
         LeatherworkStitchedEvent stitched = new LeatherworkStitchedEvent(player, result, job.recipeId(), job.finish(), job.integrity(),
                 workmanship, job.trait(), job.leatherUsed(), pos, false);
-        MinecraftForge.EVENT_BUS.post(stitched);
-        workmanship = stitched.getWorkmanship();
+        try {
+            MinecraftForge.EVENT_BUS.post(stitched);
+            workmanship = stitched.getWorkmanship();
+        } catch (RuntimeException e) {
+            com.otectus.immersivetanning.ImmersiveTanning.LOGGER.error(
+                    "Subscriber threw in LeatherworkStitchedEvent for {}; proceeding safely without losing materials", job.recipeId(), e);
+        }
+        if (result.isEmpty()) result = job.result();
         LeatherworkData data = new LeatherworkData(job.finish(), job.integrity(), workmanship, job.trait(), player.getGameProfile().getName());
         data.apply(result);
         LeatherworkData.stampCrafter(result, player.getUUID());
-        if (result.getItem() instanceof DyeableLeatherItem dyeable) dyeable.setColor(result, job.finish().leatherColor());
+        if (result.getItem() instanceof DyeableLeatherItem dyeable && !dyeable.hasCustomColor(result)) {
+            dyeable.setColor(result, job.finish().leatherColor());
+        }
         List<ItemStack> out = new ArrayList<>();
         out.add(result);
         int perOffcut = ServerConfig.get(ServerConfig.LEATHER_PER_OFFCUT);
@@ -445,8 +475,12 @@ public final class BenchStationLogic {
             else if (e.role() != MaterialLedger.Role.SCRAP) extra.add(e.stack().copy());
         }
         job.ledger().consume();
-        if (item.isEmpty()) return;
+        if (item.isEmpty()) {
+            if (!extra.isEmpty()) bench.addOutput(extra, player.getUUID(), player.getGameProfile().getName());
+            return;
+        }
         item.setDamageValue(Math.max(0, item.getDamageValue() - job.repairPoints()));
+        if (item.getDamageValue() == 0) FieldRepair.clearDurabilityCarry(item);
         List<ItemStack> out = new ArrayList<>();
         out.add(item);
         out.addAll(extra);
@@ -517,12 +551,12 @@ public final class BenchStationLogic {
     public static boolean mountWorkpiece(ServerPlayer player, LeatherworkersBenchBlockEntity bench, ItemStack held) {
         if (bench.job() != null || !(held.getItem() instanceof UnfinishedLeatherworkItem)) return false;
         LeatherworkJob job = UnfinishedLeatherworkItem.job(held);
-        if (job == null) {
+        if (job == null || job.stage() == LeatherworkJob.Stage.DONE) {
             Feedback.fail(player, "workpiece_damaged");
             return false;
         }
         job.claim(player.getUUID(), player.getGameProfile().getName());
-        if (!player.getAbilities().instabuild) held.shrink(1);
+        held.shrink(1);
         bench.setJob(job);
         player.level().playSound(null, bench.getBlockPos(), ModSounds.BENCH_PANEL.get(), SoundSource.BLOCKS, 0.8F, 0.9F);
         if (job.kind() == LeatherworkJob.Kind.CRAFT && TanningData.current().recipe(job.recipeId()) == null) {
@@ -554,6 +588,14 @@ public final class BenchStationLogic {
     public static boolean prepareRepair(ServerPlayer player, LeatherworkersBenchBlockEntity bench, int slot) {
         if (bench.job() != null) {
             Feedback.fail(player, "bench_busy");
+            return false;
+        }
+        if (bench.hasOutput() && !bench.mayCollect(player)) {
+            Feedback.fail(player, "output_belongs_to", bench.outputOwnerName());
+            return false;
+        }
+        if (!bench.outputRoom(2)) {
+            Feedback.fail(player, "collect_first");
             return false;
         }
         Inventory inv = player.getInventory();

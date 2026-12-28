@@ -9,8 +9,8 @@ Immersive Tanning adds **3 workstations**, **14 non-block items** (**17 register
 | **Tanner's Rack** | `immersive_tanning:tanners_rack` | 64 | Station for fleshing raw hides and finishing/drying wet tanned hides |
 | **Tanner's Vat** | `immersive_tanning:tanners_vat` | 64 | Station for steeping scraped hides in water and bark (redstone comparator output) |
 | **Leatherworker's Bench** | `immersive_tanning:leatherworkers_bench` | 64 | Station for pattern selection, cutting, panel assembly, stitching, and patching |
-| **Tanner's Knife** | `immersive_tanning:tanners_knife` | 1 | `250` durability (repaired with Iron Ingot). Strips bark from logs, fleshes hides, cuts leather panels |
-| **Awl** | `immersive_tanning:awl` | 1 | `200` durability (repaired with Iron Nugget). Stitches at the bench; patches worn leather in the field with scraps |
+| **Tanner's Knife** | `immersive_tanning:tanners_knife` | 1 | `250` durability (repaired with `#forge:ingots/iron` / `#c:ingots/iron`). Strips bark from logs, fleshes hides, cuts leather panels |
+| **Awl** | `immersive_tanning:awl` | 1 | `200` durability (repaired with `#forge:nuggets/iron` / `#c:nuggets/iron`). Stitches at the bench; patches worn leather in the field with scraps |
 | **Small / Medium / Large Hide** | `immersive_tanning:small_hide`, `medium_hide`, `large_hide` | 16 | Raw animal hides yielding `1`, `2`, or `3` leather. Carry optional innate traits |
 | **Scraped Hide** | `immersive_tanning:scraped_hide` | 16 | Fleshed hide storing size, rounded Integrity (`0–100` by 10s), and trait |
 | **Wet Tanned Hide** | `immersive_tanning:wet_tanned_hide` | 16 | Steeped hide ready to lace into a Tanner's Rack (also stores paused drying state if unhooked early) |
@@ -73,7 +73,7 @@ To keep books, item frames, modded crafting recipes, loot tables, and villager t
 - **Recipe outputs (`TanningData`):** Any crafting, smelting, blasting, smoking, campfire cooking, or stonecutting recipe that outputs `minecraft:leather` (such as crafting 4 Rabbit Hides) outputs **Binding Leather** instead.
 - **Loot & mob drops:** Vanilla leather generated in chest loot, fishing, or mob drops is swapped to **Binding Leather** when `bindingLeather.replaceLeatherLoot = true`.
 - **Villager & wandering trader offers:** Offers buying or selling vanilla leather use **Binding Leather** when `bindingLeather.replaceLeatherInTrades = true`.
-- **Tags:** Only `immersive_tanning:binding_leather` is in `#forge:leather`. Finished leathers (`Supple`, `Harness`, `Hardened`) are **not** in `#forge:leather`, so you cut them 1:1 into Binding Leather when needed for non-equipment recipes.
+- **Tags:** Only `immersive_tanning:binding_leather` is in `#forge:leather` (Forge 1.20.1) and `#c:leathers` (NeoForge 1.21.1). Finished leathers (`Supple`, `Harness`, `Hardened`) are **not** in those common leather tags, so you cut them 1:1 into Binding Leather when needed for non-equipment recipes.
 
 ## Leatherworker's Bench recipes
 
@@ -86,13 +86,13 @@ Vanilla leather armor, leather horse armor, and the saddle are made exclusively 
 | **Leather Leggings** | 7 | — | `leggings` (3 cuts, 3 panels, 14 stitches) |
 | **Leather Boots** | 4 | — | `boots` (6 cuts, 6 panels, 12 stitches) |
 | **Leather Horse Armor** | 7 | — | `horse_armor` (4 cuts, 4 panels, 13 stitches) |
-| **Saddle** | 5 | `1 Iron Ingot` (`#forge:ingots/iron`), `2 String` | `saddle` (4 cuts, 5 panels including iron hardware, 14 stitches) |
+| **Saddle** | 5 | `1 Iron Ingot` (`#forge:ingots/iron` / `#c:ingots/iron`), `2 String` | `saddle` (4 cuts, 5 panels including iron hardware, 14 stitches) |
 
 ### Automatic equipment detection
 
 When `recipes.autoDetectLeatherEquipment = true`, Immersive Tanning scans crafting recipes at world load and `/reload` and converts qualifying recipes into bench recipes automatically:
 
-- The result must be **unstackable** (`maxStackSize == 1`), not excluded (`#immersive_tanning:non_leatherwork_equipment`, `recipeBlacklist`, or `modBlacklist`), and either leather armor (`ArmorMaterials.LEATHER` / `DyeableLeatherItem`) or tagged in `#immersive_tanning:leatherwork_equipment`.
+- The result must be **unstackable** (`maxStackSize == 1`), not excluded (`#immersive_tanning:non_leatherwork_equipment`, `recipeBlacklist`, or `modBlacklist`), and either leather armor (`ArmorMaterials.LEATHER`, `DyeableLeatherItem` on 1.20.1, or `#minecraft:dyeable` on 1.21.1) or tagged in `#immersive_tanning:leatherwork_equipment`.
 - At least one ingredient must accept only leather (`#immersive_tanning:leather_ingredients`), and no ingredient may itself be damageable equipment (so armor upgrades stay at crafting/smithing tables).
 - Stackable items (books, item frames, Lycanites saddles) always remain normal crafting recipes.
 

@@ -35,6 +35,7 @@ public final class FleshingWork {
     // transient
     float budget = 96F;
     long lastPacketMs;
+    long lastChallengeTickMs;
     int lastQX;
     int lastQY;
 
@@ -67,10 +68,12 @@ public final class FleshingWork {
         }
     }
 
-    /** A deliberate handoff: the next player to scrape the hide takes it over. */
+    /** A deliberate handoff: the next player to scrape the hide takes it over, with a fresh knife slot. */
     public void release() {
         owner = null;
         ownerName = "";
+        knifeSlot = -1;
+        lastChallengeTickMs = 0L;
         revision++;
     }
 
@@ -89,6 +92,14 @@ public final class FleshingWork {
 
     public void addChallengeMs(long ms) {
         challengeMs += ms;
+    }
+
+    /** Advances challenge time only while actively working (capped per packet so leaving the rack pauses the clock). */
+    public void tickChallenge(long nowMs, boolean beginning) {
+        if (!beginning && lastChallengeTickMs > 0L && nowMs > lastChallengeTickMs) {
+            challengeMs += Math.min(2000L, nowMs - lastChallengeTickMs);
+        }
+        lastChallengeTickMs = nowMs;
     }
 
     /** Refills the stroke budget for the time since the operator's last batch and returns it. */

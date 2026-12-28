@@ -99,6 +99,7 @@ public final class FieldRepair {
     public static boolean repair(Player player, ItemStack target, ItemStack scraps, ItemStack awl) {
         if (!isRepairable(target) || !target.isDamaged() || scraps.isEmpty() || awl.isEmpty()) return false;
         target.setDamageValue(Math.max(0, target.getDamageValue() - repairAmount(target)));
+        if (target.getDamageValue() == 0) clearDurabilityCarry(target);
         if (!player.getAbilities().instabuild) {
             scraps.shrink(1);
             if (player.level() instanceof ServerLevel sl) {
@@ -108,6 +109,11 @@ public final class FieldRepair {
         player.playSound(ModSounds.AWL_REPAIR.get(), 0.8F, 0.9F + player.getRandom().nextFloat() * 0.2F);
         if (player instanceof ServerPlayer sp) ModAdvancements.award(sp, ModAdvancements.PATCHED_UP);
         return true;
+    }
+
+    /** Clears fractional durability carry when a piece is fully mended back to zero damage. */
+    public static void clearDurabilityCarry(ItemStack stack) {
+        stack.remove(com.otectus.immersivetanning.registry.ModDataComponents.DURABILITY_CARRY.get());
     }
 
     private FieldRepair() {}

@@ -1,5 +1,6 @@
 package com.otectus.immersivetanning.mixin.client;
 
+import com.otectus.immersivetanning.client.station.FocusCoordinatorBridge;
 import com.otectus.immersivetanning.client.station.StationFocus;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
@@ -14,10 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Station focus owns the camera while it frames a task: applied at the end of the camera's own setup (after vanilla
  * and after other mods' updates of it), so exactly one update stands. The player's body is not drawn from the shot
  * (the view is not "detached"); everything else - the world, other players, lighting - renders as usual.
- *
- * <p>The priority makes it the last of them, ensuring the built-in station camera has the final say while active.</p>
  */
-@Mixin(value = Camera.class, priority = 2100)
+@Mixin(value = Camera.class, priority = 1500)
 public abstract class CameraMixin {
     @Shadow
     private boolean detached;
@@ -30,6 +29,7 @@ public abstract class CameraMixin {
 
     @Inject(method = "setup", at = @At("TAIL"), require = 1)
     private void immersiveTanning$focus(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTick, CallbackInfo ci) {
+        if (FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID)) return;
         StationFocus.Pose pose = StationFocus.camera(partialTick);
         if (pose == null) return;
         this.detached = false;

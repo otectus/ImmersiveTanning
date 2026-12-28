@@ -22,9 +22,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAIN = ROOT / 'src/main/resources/data/immersive_tanning'
-TEST = ROOT / 'src/gameTest/resources/data/immersive_tanning'
-RECIPES = MAIN / 'recipes/leatherworking/compat/iceandfire'
+FORGE_MAIN = ROOT / 'src/main/resources/data/immersive_tanning'
+FORGE_TEST = ROOT / 'src/gameTest/resources/data/immersive_tanning'
+FORGE_RECIPES = FORGE_MAIN / 'recipes/leatherworking/compat/iceandfire'
+
+NEO_MAIN = ROOT / 'neoforge-1.21.1/src/main/resources/data/immersive_tanning'
+NEO_TEST = ROOT / 'neoforge-1.21.1/src/gameTest/resources/data/immersive_tanning'
+NEO_RECIPES = NEO_MAIN / 'recipe/leatherworking/compat/iceandfire'
 
 # (colour in the item ids, colour in the crafting recipe id). They differ only for the Community Edition's amethyst.
 COLOURS = [(c, c) for c in ('red', 'green', 'bronze', 'gray', 'blue', 'sapphire', 'silver', 'white', 'electric', 'copper', 'black')]
@@ -36,7 +40,7 @@ SLOTS = {'helmet': (5, 1), 'chestplate': (8, 2), 'leggings': (7, 2), 'boots': (4
 TEST_STAND_INS = ['minecraft:diamond_helmet', 'minecraft:diamond_chestplate', 'minecraft:diamond_leggings', 'minecraft:diamond_boots']
 
 
-def recipe(item_colour, recipe_colour, slot):
+def forge_recipe(item_colour, recipe_colour, slot):
     scales, leather = SLOTS[slot]
     armor = f'iceandfire:armor_{item_colour}_{slot}'
     scale = f'iceandfire:dragonscales_{item_colour}'
@@ -55,6 +59,25 @@ def recipe(item_colour, recipe_colour, slot):
     }
 
 
+def neoforge_recipe(item_colour, recipe_colour, slot):
+    scales, leather = SLOTS[slot]
+    armor = f'iceandfire:armor_{item_colour}_{slot}'
+    scale = f'iceandfire:dragonscales_{item_colour}'
+    return {
+        'type': 'immersive_tanning:leatherworking',
+        'neoforge:conditions': [
+            {'type': 'neoforge:mod_loaded', 'modid': 'iceandfire'},
+            {'type': 'neoforge:item_exists', 'item': armor},
+            {'type': 'neoforge:item_exists', 'item': scale},
+        ],
+        'leather': leather,
+        'auxiliary': [{'ingredient': {'item': scale}, 'count': scales}],
+        'result': {'id': armor},
+        'seam': f'immersive_tanning:{slot}',
+        'replaces': [f'iceandfire:armor_{recipe_colour}_{slot}'],
+    }
+
+
 def tag(required=()):
     optional = [{'id': f'iceandfire:armor_{c}_{slot}', 'required': False} for c, _ in COLOURS for slot in SLOTS]
     return {'values': list(required) + optional}
@@ -64,9 +87,12 @@ def expected():
     files = {}
     for item_colour, recipe_colour in COLOURS:
         for slot in SLOTS:
-            files[RECIPES / f'armor_{item_colour}_{slot}.json'] = recipe(item_colour, recipe_colour, slot)
-    files[MAIN / 'tags/items/scale_backed.json'] = tag()
-    files[TEST / 'tags/items/scale_backed.json'] = tag(TEST_STAND_INS)
+            files[FORGE_RECIPES / f'armor_{item_colour}_{slot}.json'] = forge_recipe(item_colour, recipe_colour, slot)
+            files[NEO_RECIPES / f'armor_{item_colour}_{slot}.json'] = neoforge_recipe(item_colour, recipe_colour, slot)
+    files[FORGE_MAIN / 'tags/items/scale_backed.json'] = tag()
+    files[FORGE_TEST / 'tags/items/scale_backed.json'] = tag(TEST_STAND_INS)
+    files[NEO_MAIN / 'tags/item/scale_backed.json'] = tag()
+    files[NEO_TEST / 'tags/item/scale_backed.json'] = tag(TEST_STAND_INS)
     return {path: json.dumps(data, indent=2) + '\n' for path, data in files.items()}
 
 
@@ -77,7 +103,10 @@ def main():
     group.add_argument('--check', action='store_true')
     args = parser.parse_args()
     files = expected()
-    stale = sorted(p for p in RECIPES.glob('*.json') if p not in files) if RECIPES.is_dir() else []
+    stale = []
+    for recipes_dir in (FORGE_RECIPES, NEO_RECIPES):
+        if recipes_dir.is_dir():
+            stale.extend(sorted(p for p in recipes_dir.glob('*.json') if p not in files))
     if args.write:
         for path, text in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)

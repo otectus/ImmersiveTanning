@@ -221,9 +221,11 @@ public final class VatBehavior extends StationBehavior {
         guide.add(com.otectus.immersivetanning.block.TannersVatBlock.statusLine(vat));
         Component wait = com.otectus.immersivetanning.block.TannersVatBlock.waitReason(vat);
         if (wait != null) guide.add(wait);
-        if (paddle) guide.add(Component.translatable(ServerConfig.get(ServerConfig.VAT_TENDING_CREDIT) > 0
-                ? "hint.immersive_tanning.paddle" : "hint.immersive_tanning.paddle_show"));
-        else if (hints()) guide.add(Component.translatable("hint.immersive_tanning.vat"));
+        if (hints()) {
+            if (paddle) guide.add(Component.translatable(ServerConfig.get(ServerConfig.VAT_TENDING_CREDIT) > 0
+                    ? "hint.immersive_tanning.paddle" : "hint.immersive_tanning.paddle_show"));
+            else guide.add(Component.translatable("hint.immersive_tanning.vat"));
+        }
         if (vat.slots().size() > VatGeometry.SHOWN) guide.add(Component.translatable("hint.immersive_tanning.vat_more", vat.slots().size() - VatGeometry.SHOWN));
         int guideTop = Hud.guide(g, font, guide, width, height);
         if (hovered != null && !gestureActive()) Hud.verb(g, font, hovered.verb(), mouseX, mouseY, width, guideTop - 4, hovered.enabled());

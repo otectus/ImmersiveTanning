@@ -34,8 +34,10 @@ public final class FocusScreen extends Screen {
     private boolean quiet;
     private boolean pressing;
     private boolean keyboardPress;
+    private int activeMouseButton = -1;
     private final PressGate gate = new PressGate();
     private boolean drawer;
+    private int drawerIndex;
     private long lastTickMs = Util.getMillis();
     private long lastPoseMs;
     private double mouseX;
@@ -145,17 +147,26 @@ public final class FocusScreen extends Screen {
         if (drawer && drawerClick(x, y)) return true;
         if (b.hudClick(x, y, button)) return true;
         if (b.hudCovers(x, y)) return true;
-        // By the binding alone: Forge counts attack and chat as active only "in game", which is never under a screen.
-        boolean primary = minecraft.options.keyAttack.matchesMouse(button) || (button == 0 && !minecraft.options.keyUse.matchesMouse(button));
-        boolean secondary = !primary && (minecraft.options.keyUse.matchesMouse(button) || button == 1);
+        // Honour remapped mouse or keyboard attack/use bindings cleanly without hijacking unbound mouse buttons.
+        boolean attackIsMouse = minecraft.options.keyAttack.getKey().getType() == InputConstants.Type.MOUSE;
+        boolean useIsMouse = minecraft.options.keyUse.getKey().getType() == InputConstants.Type.MOUSE;
+        boolean primary = minecraft.options.keyAttack.matchesMouse(button)
+                || (!attackIsMouse && button == 0 && !minecraft.options.keyUse.matchesMouse(button));
+        boolean secondary = !primary && (minecraft.options.keyUse.matchesMouse(button)
+                || (!useIsMouse && button == 1 && !minecraft.options.keyAttack.matchesMouse(button)));
         if (!gate.click(Util.getMillis())) return true;
         point(x, y);
         if (primary) {
-            if (ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.TOGGLE && pressing) release();
-            else press();
+            if (ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.TOGGLE && pressing) {
+                release();
+            } else {
+                press();
+                if (pressing) activeMouseButton = button;
+            }
         } else if (secondary) {
             if (pressing) {
                 pressing = false;
+                activeMouseButton = -1;
                 b.cancelGesture();
             } else {
                 b.secondary();
@@ -167,7 +178,10 @@ public final class FocusScreen extends Screen {
     @Override
     public boolean mouseReleased(double x, double y, int button) {
         point(x, y);
-        if (ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.HOLD && pressing && !keyboardPress) release();
+        if (ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.HOLD && pressing && !keyboardPress
+                && (activeMouseButton < 0 || activeMouseButton == button)) {
+            release();
+        }
         return true;
     }
 
@@ -190,6 +204,7 @@ public final class FocusScreen extends Screen {
         StationBehavior b = behavior();
         pressing = false;
         keyboardPress = false;
+        activeMouseButton = -1;
         if (b == null) return;
         b.release(PointerRay.local(b.pos, b.facing(), mouseX, mouseY));
     }
@@ -204,7 +219,32 @@ public final class FocusScreen extends Screen {
                 drawer = false;
                 return true;
             }
+            if (b instanceof BenchBehavior bench && bench.bookOpen()) {
+                if (b.hudKey(key, scan, modifiers)) return true;
+                bench.secondary();
+                return true;
+            }
             return super.keyPressed(key, scan, modifiers);
+        }
+        if (drawer && !drawerSlots.isEmpty()) {
+            if (key == GLFW.GLFW_KEY_LEFT || FocusKeys.is(FocusKeys.LEFT, key, scan)) {
+                drawerIndex = Math.floorMod(drawerIndex - 1, drawerSlots.size());
+                int[] s = drawerSlots.get(drawerIndex);
+                warp(s[0] + 9F, s[1] + 9F);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_RIGHT || FocusKeys.is(FocusKeys.RIGHT, key, scan)) {
+                drawerIndex = Math.floorMod(drawerIndex + 1, drawerSlots.size());
+                int[] s = drawerSlots.get(drawerIndex);
+                warp(s[0] + 9F, s[1] + 9F);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || FocusKeys.is(FocusKeys.CONFIRM, key, scan)) {
+                int idx = Math.max(0, Math.min(drawerIndex, drawerSlots.size() - 1));
+                StationFocus.send(WorkAction.SELECT_SLOT, drawerSlots.get(idx)[2]);
+                drawer = false;
+                return true;
+            }
         }
         if (b != null && b.hudKey(key, scan, modifiers)) return true;
         InputConstants.Key k = InputConstants.getKey(key, scan);
@@ -223,13 +263,25 @@ public final class FocusScreen extends Screen {
             return true;
         }
         if (b == null) return false;
-        if (FocusKeys.is(FocusKeys.CONFIRM, key, scan)) {
+        if (FocusKeys.is(FocusKeys.CONFIRM, key, scan) || minecraft.options.keyAttack.matches(key, scan)) {
             if (!gate.keyDown(key, Util.getMillis())) return true;
+            if (!pressing && b.hudCovers(mouseX, mouseY) && b.hudClick(mouseX, mouseY, 0)) return true;
             if (ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.TOGGLE && pressing) {
                 release();
             } else {
                 press();
                 keyboardPress = pressing;
+            }
+            return true;
+        }
+        if (minecraft.options.keyUse.matches(key, scan)) {
+            if (pressing) {
+                pressing = false;
+                keyboardPress = false;
+                activeMouseButton = -1;
+                b.cancelGesture();
+            } else {
+                b.secondary();
             }
             return true;
         }
@@ -240,6 +292,7 @@ public final class FocusScreen extends Screen {
         }
         if (FocusKeys.is(FocusKeys.DRAWER, key, scan)) {
             drawer = !drawer;
+            drawerIndex = 0;
             return true;
         }
         if (FocusKeys.is(FocusKeys.NEXT, key, scan)) {
@@ -261,7 +314,7 @@ public final class FocusScreen extends Screen {
     @Override
     public boolean keyReleased(int key, int scan, int modifiers) {
         gate.keyUp(key);
-        if (FocusKeys.is(FocusKeys.CONFIRM, key, scan) && keyboardPress
+        if ((FocusKeys.is(FocusKeys.CONFIRM, key, scan) || minecraft.options.keyAttack.matches(key, scan)) && keyboardPress
                 && ClientConfig.get(ClientConfig.GESTURE_MODE) == ClientConfig.GestureMode.HOLD && pressing) {
             release();
             return true;

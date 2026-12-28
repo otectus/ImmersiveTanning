@@ -246,24 +246,32 @@ public class LeatherworkersBenchBlockEntity extends StationBlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         job = tag.contains("Job", Tag.TAG_COMPOUND) ? LeatherworkJob.load(tag.getCompound("Job"), registries) : null;
+        if (job != null && job.stage() == LeatherworkJob.Stage.DONE) job = null;
         output.clear();
         for (Tag t : tag.getList("Output", Tag.TAG_COMPOUND)) {
             ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) t);
             if (!stack.isEmpty()) output.add(stack);
         }
+        boolean salvaged = false;
         if (tag.contains("Job", Tag.TAG_COMPOUND) && job == null) {
             // An unreadable job never swallows its materials: whatever stacks it names go onto the output pad.
-            for (ItemStack s : LeatherworkJob.salvage(tag.getCompound("Job"), registries)) output.add(s);
+            for (ItemStack s : LeatherworkJob.salvage(tag.getCompound("Job"), registries)) {
+                output.add(s);
+                salvaged = true;
+            }
         }
         // Format 1: an escrow without any record of the work. The exact stacks move onto the output pad, once.
         if (tag.getInt("BenchVersion") < 2) {
             for (Tag t : tag.getList("Escrow", Tag.TAG_COMPOUND)) {
                 ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) t);
-                if (!stack.isEmpty()) output.add(stack);
+                if (!stack.isEmpty()) {
+                    output.add(stack);
+                    salvaged = true;
+                }
             }
         }
-        outputOwner = tag.hasUUID("OutputOwner") ? tag.getUUID("OutputOwner") : null;
-        outputOwnerName = tag.getString("OutputOwnerName");
+        outputOwner = salvaged ? null : (tag.hasUUID("OutputOwner") ? tag.getUUID("OutputOwner") : null);
+        outputOwnerName = salvaged ? "" : tag.getString("OutputOwnerName");
         lastRecipe = tag.contains("LastRecipe") ? ResourceLocation.tryParse(tag.getString("LastRecipe")) : null;
         lastFinish = tag.contains("LastFinish") ? Finish.byName(tag.getString("LastFinish")) : null;
         lastTrait = tag.contains("LastTrait") ? ResourceLocation.tryParse(tag.getString("LastTrait")) : null;

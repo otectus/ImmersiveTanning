@@ -54,7 +54,7 @@ public final class MaterialLedger {
         return out;
     }
 
-    /** Consumes the materials and returns their crafting remainders (an emptied bucket), which go back to the player. */
+    /** Consumes the materials and returns their crafting remainders (merged by item/NBT up to max stack size). */
     public List<ItemStack> consume() {
         List<ItemStack> remainders = new ArrayList<>();
         for (Entry e : entries) {
@@ -62,12 +62,24 @@ public final class MaterialLedger {
             if (e.role() == Role.AUXILIARY && stack.hasCraftingRemainingItem()) {
                 for (int i = 0; i < stack.getCount(); i++) {
                     ItemStack remainder = stack.getCraftingRemainingItem();
-                    if (!remainder.isEmpty()) remainders.add(remainder.copy());
+                    if (!remainder.isEmpty()) addMerged(remainders, remainder.copy());
                 }
             }
         }
         entries.clear();
         return remainders;
+    }
+
+    private static void addMerged(List<ItemStack> list, ItemStack stack) {
+        for (ItemStack existing : list) {
+            if (stack.isEmpty()) return;
+            if (ItemStack.isSameItemSameTags(existing, stack) && existing.getCount() < existing.getMaxStackSize()) {
+                int move = Math.min(stack.getCount(), existing.getMaxStackSize() - existing.getCount());
+                existing.grow(move);
+                stack.shrink(move);
+            }
+        }
+        if (!stack.isEmpty()) list.add(stack);
     }
 
     public ListTag save() {

@@ -103,17 +103,21 @@ public record StitchPattern(ResourceLocation id, List<float[]> panels, List<floa
         return new float[]{path[0], path[1]};
     }
 
-    /** Direction (radians) of a polyline at an arc-length share. */
+    /** Direction (radians) of a polyline at an arc-length share, skipping zero-length degenerate segments. */
     public static float angleAt(float[] path, float share) {
         float target = length(path) * Mth.clamp(share, 0F, 1F);
+        float fallbackAngle = 0F;
         for (int i = 2; i + 1 < path.length; i += 2) {
-            float seg = Mth.sqrt(sq(path[i] - path[i - 2]) + sq(path[i + 1] - path[i - 1]));
-            if (target <= seg || i + 2 >= path.length) {
-                return (float) Math.atan2(path[i + 1] - path[i - 1], path[i] - path[i - 2]);
+            float dx = path[i] - path[i - 2];
+            float dy = path[i + 1] - path[i - 1];
+            float seg = Mth.sqrt(sq(dx) + sq(dy));
+            if (seg > 1.0E-6F) {
+                fallbackAngle = (float) Math.atan2(dy, dx);
+                if (target <= seg) return fallbackAngle;
+                target -= seg;
             }
-            target -= seg;
         }
-        return 0F;
+        return fallbackAngle;
     }
 
     /** Sub-polyline between arc-length bounds {@code startS} and {@code endS} (clamped to {@code [0, length(path)]}). */

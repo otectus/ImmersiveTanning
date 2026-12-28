@@ -82,6 +82,11 @@ public final class ServerConfig {
     public static final ModConfigSpec.EnumValue<HideMode> GENETIC_ANIMALS_HIDE_MODE;
     public static final ModConfigSpec.BooleanValue GENETIC_ANIMALS_TACK_AT_BENCH;
 
+    public static final ModConfigSpec.BooleanValue LSO_ENABLED;
+    public static final ModConfigSpec.DoubleValue LSO_COLD_RESISTANCE_PER_PIECE;
+    public static final ModConfigSpec.DoubleValue LSO_HEAT_RESISTANCE_PER_PIECE;
+    public static final ModConfigSpec.BooleanValue LSO_SCALE_WITH_WORKMANSHIP;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
@@ -261,6 +266,19 @@ public final class ServerConfig {
                         "nuggets) in place of the crafting table. Saddles, cloth tack and the ringed, belled and decorated pieces keep the",
                         "trades they come from. Applies at the next /reload or restart.")
                 .define("leatherTackAtBench", true);
+        b.pop();
+
+        b.comment("Legendary Survival Overhaul (legendarysurvivaloverhaul). When installed, Insulating and Heatproof leatherwork",
+                "traits add cold_resistance and heat_resistance armor attributes that stack additively with LSO's native item",
+                "temperature data and coat linings. Finish effects remain separate from climate traits.").push("legendarySurvivalOverhaul");
+        LSO_ENABLED = b.comment("Apply Insulating -> cold_resistance and Heatproof -> heat_resistance attribute modifiers when Legendary Survival Overhaul is installed.")
+                .define("enabled", true);
+        LSO_COLD_RESISTANCE_PER_PIECE = b.comment("Cold resistance added per worn Insulating leatherwork piece (multiplied by trait strength).")
+                .defineInRange("insulatingColdResistancePerPiece", 1.0, 0.0, 10.0);
+        LSO_HEAT_RESISTANCE_PER_PIECE = b.comment("Heat resistance added per worn Heatproof leatherwork piece (multiplied by trait strength).")
+                .defineInRange("heatproofHeatResistancePerPiece", 1.0, 0.0, 10.0);
+        LSO_SCALE_WITH_WORKMANSHIP = b.comment("Scale thermal trait resistance by the piece's Workmanship efficacy multiplier.")
+                .define("scaleWithWorkmanship", true);
         b.pop(2);
 
         SPEC = b.build();

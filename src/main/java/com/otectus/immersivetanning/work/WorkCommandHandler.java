@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * tools, materials, ownership and every coordinate. The sender gets an acknowledgement with the work revision.
  */
 public final class WorkCommandHandler {
+    private static final java.util.Map<java.util.UUID, Long> LAST_FOCUS_MS = new java.util.HashMap<>();
 
     /** A logic's answer to one command. */
     public record Reply(boolean accepted, int code) {
@@ -49,7 +50,12 @@ public final class WorkCommandHandler {
             return;
         }
         if (p.action() == WorkAction.FOCUS) {
-            // Moving straight to a neighbouring station: granted like a use of the block, within reach and sight.
+            // Moving straight to a neighbouring station: rate-limited and granted within reach and sight.
+            long now = Util.getMillis();
+            Long prev = LAST_FOCUS_MS.get(player.getUUID());
+            if (prev != null && now - prev < 100L) return;
+            if (LAST_FOCUS_MS.size() > 512) LAST_FOCUS_MS.clear();
+            LAST_FOCUS_MS.put(player.getUUID(), now);
             if (WorkRules.canWork(player, station) && WorkRules.canSee(player, p.pos())) StationInteraction.openFocus(player, station);
             return;
         }
@@ -61,7 +67,8 @@ public final class WorkCommandHandler {
         }
         if (!lease.sequence(p.sequence())) return; // duplicate or replayed
         long now = Util.getMillis();
-        boolean release = p.action() == WorkAction.RELEASE || p.has(WorkAction.END);
+        boolean release = p.action() == WorkAction.RELEASE
+                || (p.action().stroke() && p.has(WorkAction.END) && !p.has(WorkAction.BEGIN) && lease.gestureSince() > 0L);
         if (!release && !lease.rate(now)) return;
         if (p.action() == WorkAction.RELEASE) {
             station.release(player.getUUID());

@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "immersive_tanning:large_hide"
+      "id": "immersive_tanning:large_hide"
     },
     "title": {
       "translate": "advancements.immersive_tanning.root.title"

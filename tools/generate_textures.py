@@ -15,7 +15,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'art'))
 import tanning_art  # noqa: E402
 
-TEXTURES = ROOT / 'src/main/resources/assets/immersive_tanning/textures'
+TEXTURES_ROOTS = [
+    ('forge', ROOT / 'src/main/resources/assets/immersive_tanning/textures'),
+    ('neoforge', ROOT / 'neoforge-1.21.1/src/main/resources/assets/immersive_tanning/textures'),
+]
 # Textures of the retired Stoneborn GUI. The screens draw Minecraft's own GUI textures now; these must never come back.
 RETIRED = ['gui/stone.png', 'gui/slot.png']
 
@@ -42,28 +45,30 @@ def main():
         return 0
 
     if args.write:
-        for name, im in art.items():
-            path = TEXTURES / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            im.save(path)
-        for name in RETIRED:
-            (TEXTURES / name).unlink(missing_ok=True)
-        print(f'wrote {len(art)} textures')
+        for _, textures_dir in TEXTURES_ROOTS:
+            for name, im in art.items():
+                path = textures_dir / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                im.save(path)
+            for name in RETIRED:
+                (textures_dir / name).unlink(missing_ok=True)
+        print(f'wrote {len(art)} textures across {len(TEXTURES_ROOTS)} platforms')
         return 0
 
     differing = []
-    for name, im in art.items():
-        path = TEXTURES / name
-        if not path.exists():
-            differing.append(f'missing {name}')
-            continue
-        on_disk = Image.open(path).convert('RGBA')
-        # RGBA getbbox() defaults to alpha-only: equal alpha could hide changed RGB pixels.
-        if on_disk.size != im.size or on_disk.tobytes() != im.tobytes():
-            differing.append(f'differs {name}')
-    for name in RETIRED:
-        if (TEXTURES / name).exists():
-            differing.append(f'retired {name}')
+    for label, textures_dir in TEXTURES_ROOTS:
+        for name, im in art.items():
+            path = textures_dir / name
+            if not path.exists():
+                differing.append(f'[{label}] missing {name}')
+                continue
+            on_disk = Image.open(path).convert('RGBA')
+            # RGBA getbbox() defaults to alpha-only: equal alpha could hide changed RGB pixels.
+            if on_disk.size != im.size or on_disk.tobytes() != im.tobytes():
+                differing.append(f'[{label}] differs {name}')
+        for name in RETIRED:
+            if (textures_dir / name).exists():
+                differing.append(f'[{label}] retired {name}')
     for line in differing:
         print(line)
     print('PASS' if not differing else f'FAIL - {len(differing)} textures differ from art/tanning_art.py')

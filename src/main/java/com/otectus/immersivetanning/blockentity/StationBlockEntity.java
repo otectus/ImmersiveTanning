@@ -100,8 +100,11 @@ public abstract class StationBlockEntity extends BlockEntity {
     protected void onLeaseReleased(StationLease lease) {
     }
 
-    /** Every lease ends (the station unloads or is removed); nothing is saved about them. */
+    /** Every lease ends (the station unloads or is removed); connected players are told focus ended. */
     public void releaseAll() {
+        if (level != null && !level.isClientSide && level.getServer() != null) {
+            StationLeases.stationUnloaded(this);
+        }
         for (UUID player : new ArrayList<>(leases.keySet())) release(player);
     }
 

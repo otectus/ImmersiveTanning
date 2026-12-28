@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:scraping_by",
   "display": {
     "icon": {
-      "item": "immersive_tanning:tanners_vat"
+      "id": "immersive_tanning:tanners_vat"
     },
     "title": {
       "translate": "advancements.immersive_tanning.steeped.title"

@@ -125,6 +125,7 @@ public final class StationFocus {
         Pose current = held != null ? held : eyes(player, 1F, currentFov(mc));
         if (before != null && !before.pos.equals(p.pos())) {
             before.behavior.cancelGesture();
+            WorkSounds.fade(before.pos);
             send(WorkAction.RELEASE, 0, new int[0], new short[0], new short[0], null, null);
         }
         Session s = new Session(p, player);

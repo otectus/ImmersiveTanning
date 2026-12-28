@@ -1,11 +1,16 @@
 package com.otectus.immersivetanning.test;
 
 import com.otectus.immersivetanning.ImmersiveTanning;
+import com.otectus.immersivetanning.command.TanningCommands;
 import com.otectus.immersivetanning.config.ServerConfig;
+import com.otectus.immersivetanning.recipe.AuxInventory;
+import com.otectus.immersivetanning.recipe.AuxiliaryIngredient;
 import com.otectus.immersivetanning.recipe.LeatherworkingRecipe;
 import com.otectus.immersivetanning.recipe.TanningData;
+import com.otectus.immersivetanning.registry.ModItems;
 import com.otectus.immersivetanning.registry.ModRecipeTypes;
 import com.otectus.immersivetanning.registry.ModTags;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -13,11 +18,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -151,6 +161,70 @@ public final class ReplacementGameTests {
 
     private static boolean note(TanningData data, String text) {
         return data.notes().contains(text);
+    }
+
+    @GameTest(template = "empty")
+    public static void unmakeableExplicitBenchRecipeIsFilteredAndFallbackStays(GameTestHelper h) {
+        TanningData data = TanningData.current();
+        ResourceLocation unmakeableId = ImmersiveTanning.id("test/scale_unmakeable");
+        h.assertTrue(data.recipe(unmakeableId) == null && data.disabledBenchRecipes().containsKey(unmakeableId),
+                "An unmakeable bench recipe is excluded from active offers and recorded in disabledBenchRecipes");
+        h.assertTrue(h.getLevel().getServer().getRecipeManager().byKey(new ResourceLocation("minecraft", "diamond_leggings")).isPresent(),
+                "Its fallback crafting recipe stays active");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void auxInventoryFlowMatchingAndToolProtection(GameTestHelper h) {
+        FakePlayer player = TestSupport.player(h);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+        player.getInventory().setItem(1, new ItemStack(Items.GOLD_INGOT, 1));
+        player.getInventory().setItem(2, new ItemStack(ModItems.TANNERS_KNIFE.get()));
+        player.getInventory().setItem(3, new ItemStack(ModItems.AWL.get()));
+        List<AuxiliaryIngredient> overlapping = List.of(
+                new AuxiliaryIngredient(Ingredient.of(Items.IRON_INGOT, Items.GOLD_INGOT), 1),
+                new AuxiliaryIngredient(Ingredient.of(Items.IRON_INGOT), 1)
+        );
+        h.assertTrue(AuxInventory.hasAll(player, overlapping, -1),
+                "Flow matching solves broad-before-narrow overlap without greedy starvation");
+        List<ItemStack> taken = AuxInventory.take(player, overlapping, -1);
+        h.assertTrue(taken != null && taken.size() == 2 && player.getInventory().getItem(0).isEmpty()
+                && player.getInventory().getItem(1).isEmpty(), "Both overlapping items are consumed cleanly");
+
+        List<AuxiliaryIngredient> asksTool = List.of(new AuxiliaryIngredient(Ingredient.of(ModItems.AWL.get()), 1));
+        h.assertTrue(!AuxInventory.hasAll(player, asksTool, -1), "Protected awl slot is never consumed as an auxiliary");
+        player.getInventory().setItem(4, new ItemStack(Items.STRING, 1));
+        List<AuxiliaryIngredient> asksProtected = List.of(new AuxiliaryIngredient(Ingredient.of(Items.STRING), 1));
+        h.assertTrue(!AuxInventory.hasAll(player, asksProtected, 4), "Explicitly protected slot is never consumed");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void filteredReportAndMultiVariantDetection(GameTestHelper h) {
+        var source = h.getLevel().getServer().createCommandSourceStack();
+        for (String section : new String[]{"all", "recipes", "hides", "compat", "config"}) {
+            List<String> lines = TanningCommands.reportLines(source, section);
+            h.assertTrue(!lines.isEmpty() && lines.get(0).contains("[" + section + "]"),
+                    "Filtered report section " + section + " produces structured diagnostics");
+        }
+        List<String> notes = new ArrayList<>();
+        var saddleUpgrade = new ShapelessRecipe(ImmersiveTanning.id("test/saddle_upgrade"), "", CraftingBookCategory.EQUIPMENT,
+                new ItemStack(Items.LEATHER_HORSE_ARMOR), NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.LEATHER), Ingredient.of(Items.SADDLE)));
+        h.assertTrue(TanningData.detect(saddleUpgrade, new ItemStack(Items.LEATHER_HORSE_ARMOR), notes) == null,
+                "Non-damageable equipment ingredients (like Saddle) are treated as upgrades, not auto-routed");
+
+        var variantA = new ShapelessRecipe(ImmersiveTanning.id("test/boots_iron"), "", CraftingBookCategory.EQUIPMENT,
+                new ItemStack(Items.LEATHER_BOOTS), NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.LEATHER), Ingredient.of(Items.IRON_NUGGET)));
+        var variantB = new ShapelessRecipe(ImmersiveTanning.id("test/boots_gold"), "", CraftingBookCategory.EQUIPMENT,
+                new ItemStack(Items.LEATHER_BOOTS), NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.LEATHER), Ingredient.of(Items.GOLD_NUGGET)));
+        java.util.Set<ResourceLocation> usedIds = new java.util.HashSet<>();
+        java.util.Map<ResourceLocation, String> kept = new java.util.HashMap<>();
+        LeatherworkingRecipe detA = TanningData.detect(variantA, new ItemStack(Items.LEATHER_BOOTS), notes, usedIds, kept);
+        if (detA != null) usedIds.add(detA.getId());
+        LeatherworkingRecipe detB = TanningData.detect(variantB, new ItemStack(Items.LEATHER_BOOTS), notes, usedIds, kept);
+        h.assertTrue(detA != null && detB != null && !detA.getId().equals(detB.getId()),
+                "Multiple distinct recipes producing the same item receive unique auto IDs");
+        h.succeed();
     }
 
     private ReplacementGameTests() {}

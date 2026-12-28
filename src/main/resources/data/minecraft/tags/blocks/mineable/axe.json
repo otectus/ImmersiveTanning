@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "immersive_tanning:tanners_rack",
+    "immersive_tanning:tanners_vat",
+    "immersive_tanning:leatherworkers_bench"
+  ]
+}

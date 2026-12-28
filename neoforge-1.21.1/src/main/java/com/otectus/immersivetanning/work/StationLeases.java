@@ -26,8 +26,9 @@ public final class StationLeases {
 
     public static void index(UUID player, StationBlockEntity station) {
         if (station.getLevel() == null) return;
-        GlobalPos previous = BY_PLAYER.put(player, GlobalPos.of(station.getLevel().dimension(), station.getBlockPos()));
-        if (previous != null && !previous.pos().equals(station.getBlockPos()) && station.getLevel().getServer() != null) {
+        GlobalPos next = GlobalPos.of(station.getLevel().dimension(), station.getBlockPos());
+        GlobalPos previous = BY_PLAYER.put(player, next);
+        if (previous != null && !previous.equals(next) && station.getLevel().getServer() != null) {
             StationBlockEntity old = at(station.getLevel().getServer(), previous);
             if (old != null) old.release(player);
         }
@@ -83,6 +84,10 @@ public final class StationLeases {
 
     public static void onDeath(ServerPlayer player) {
         end(player, message("session_interrupted"));
+    }
+
+    public static void onHurt(ServerPlayer player) {
+        if (BY_PLAYER.containsKey(player.getUUID())) end(player, message("focus_hurt"));
     }
 
     public static void onDimensionChange(ServerPlayer player) {

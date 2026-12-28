@@ -20,12 +20,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -52,12 +54,12 @@ public final class CommonEvents {
     }
 
     /** Trades that ask for or pay vanilla leather deal in Binding Leather (decided when an offer is generated). */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onVillagerTrades(VillagerTradesEvent event) {
         event.getTrades().values().forEach(list -> list.replaceAll(BindingLeather::trade));
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onWandererTrades(WandererTradesEvent event) {
         event.getGenericTrades().replaceAll(BindingLeather::trade);
         event.getRareTrades().replaceAll(BindingLeather::trade);
@@ -102,6 +104,13 @@ public final class CommonEvents {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) StationLeases.onDeath(player);
+    }
+
+    @SubscribeEvent
+    public static void onHurt(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() > 0F && event.getEntity() instanceof ServerPlayer player) {
+            StationLeases.onHurt(player);
+        }
     }
 
     @SubscribeEvent

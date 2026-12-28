@@ -18,7 +18,7 @@ Animals drop **Small**, **Medium**, or **Large Hides** instead of vanilla leathe
 
 ## Innate hide traits
 
-Most animals drop plain hides with no NBT so they stack freely up to 16. Certain creatures carry an innate **trait** that travels from the raw hide through fleshing, tanning, and finishing into every piece stitched from that leather.
+Most animals drop plain hides with no extra item metadata (NBT on 1.20.1 / data components on 1.21.1) so they stack freely up to 16. Certain creatures carry an innate **trait** that travels from the raw hide through fleshing, tanning, and finishing into every piece stitched from that leather.
 
 All trait effects act **per equipped armor piece** (and do not grant bonuses on non-armor tack like saddles or horse armor).
 
@@ -26,7 +26,7 @@ All trait effects act **per equipped armor piece** (and do not grant bonuses on 
 |---|---:|---|---|
 | **Heatproof** | `1.0` | -12.5% fire, lava, and modded fire/dragonfire damage (`#immersive_tanning:resisted_by/heatproof`) | Strider, Alex's Mobs straddler & dropbear, NetherEx warphopper fur |
 | **Insulating** | `1.0` | -25% freezing and modded cold/dragon-ice damage (`#immersive_tanning:resisted_by/insulating`) | Polar bear, Alex's Mobs bison, moose, tusklin, snow leopard, froststalker, Dragn's Livestock caribou, Lycanites Mobs maug, Butchery polar bear & snow fox skins |
-| **Lightweight** | `1.0` | +1.5% movement speed (`MULTIPLY_BASE`) | Ice and Fire hippogryph, Alex's Mobs kangaroo (+ kangaroo hide), gazelle, jerboa, Lycanites Mobs epion & balayang, Butchery bat skin |
+| **Lightweight** | `1.0` | +1.5% base movement speed (`MULTIPLY_BASE` / `ADD_MULTIPLIED_BASE`) | Ice and Fire hippogryph, Alex's Mobs kangaroo (+ kangaroo hide), gazelle, jerboa, Lycanites Mobs epion & balayang, Butchery bat skin |
 | **Tough** | `1.0` | +25% durability (stacks multiplicatively with Integrity and Harness) | Hoglin, Alex's Mobs elephant, grizzly bear, komodo dragon, Lycanites Mobs warg & jabberwock, Butchery hoglin & zoglin skins |
 | **Water-Resistant** | `1.0` | +5% swim speed and -15% drowning damage (`#immersive_tanning:resisted_by/water_resistant`) | Alex's Mobs crocodile, seal, caiman, platypus, Alex's Mobs Delight seal leather, Butchery dolphin skin |
 | **Ironhide** | `1.6` | +40% durability (`tough` at 1.6× strength) | Alex's Mobs rhinoceros, Lycanites Mobs maka alpha & zoataur (drops 2) |
@@ -41,7 +41,7 @@ Use a **Tanner's Knife** on any unstripped log in `#immersive_tanning:bark_sourc
 - Strips the log in place while preserving its rotation axis.
 - Gives **2 Bark** (`barkPerLog`) and consumes **1 knife durability** (no wear in Creative).
 - Already-stripped logs yield nothing.
-- In a vat, **1 Bark = 1 tannin charge**. The tag `#immersive_tanning:tannin_sources` also accepts `#forge:bark` and Farmer's Delight `farmersdelight:tree_bark` (and Farmer's Delight's cutting board accepts the Tanner's Knife for log-stripping recipes).
+- In a vat, **1 Bark = 1 tannin charge**. The tag `#immersive_tanning:tannin_sources` also accepts `#forge:bark`, `#c:bark`, and Farmer's Delight `farmersdelight:tree_bark` (and Farmer's Delight's cutting board accepts the Tanner's Knife for log-stripping recipes).
 
 ## Stage 1: Fleshing on the Tanner's Rack
 
@@ -96,9 +96,11 @@ While steeping with water in the vat, click the **paddle** on the rim to pick it
 
 - Click the **hook** on the rim (or sneak-right-click with an empty hand) to lift out **all tanned hides at once** as **Wet Tanned Hides**.
 - **Comparators** read how many hides are ready to lift, scaled `1–15` against vat capacity.
-- **Hoppers and pipes** (`enableAutomation = true`) can insert water (up to 1,000 mB), scraped hides, and tannin sources into slot `0`, and extract ready Wet Tanned Hides from slot `1`.
+- **Hoppers and pipes** (`enableAutomation = true`) can insert water (up to 1,000 mB; fill-only), scraped hides, and tannin sources into item slot `0`, and extract ready Wet Tanned Hides from item slot `1` via standard Forge/NeoForge item and fluid capabilities.
 
 ## Stage 3: Choosing a finish and drying on the Rack
+
+![Tanner's Finishing Frame tensioning raw cured hide with Supple, Harness, and Hardened finish options](/screenshots/docs/immersive-tanning/finishing-rack-leather-treatments.webp "Tension wet tanned hides and work their finish treatment on the Tanner's Rack.")
 
 1. **Lace the wet hide:** Right-click an empty **Tanner's Rack** with a **Wet Tanned Hide** to lace it into the upper frame and lean in.
 2. **Select the tension detent:** Drag the **tension lever** on the post (or press `Q` / `R`) between the three labelled detents:

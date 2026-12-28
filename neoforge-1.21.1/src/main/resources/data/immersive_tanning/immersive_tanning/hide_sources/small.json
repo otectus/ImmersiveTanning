@@ -2,6 +2,10 @@
   "entities": [
     "minecraft:rabbit",
     "minecraft:fox",
+    "#c:rabbit",
+    "#c:rabbits",
+    "#c:fox",
+    "#c:foxes",
     "#forge:rabbit",
     "#forge:rabbits",
     "#forge:foxes"

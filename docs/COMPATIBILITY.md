@@ -1,6 +1,22 @@
 # Compatibility
 
-Immersive Tanning has **no mandatory dependencies** beyond Minecraft Forge 1.20.1 (`47+`). Every third-party integration below activates automatically via datapacks, tags, recipe conditions, or safe optional mixins only when the corresponding mod is installed.
+Immersive Tanning (**1.4.1**) has **no mandatory dependencies** beyond **Minecraft Forge 1.20.1 (`47.0+`, Java 17)** or **NeoForge 1.21.1 (`21.1.150+`, Java 21)**. Every third-party integration below activates automatically via datapacks, tags, recipe conditions, or safe optional mixins only when the corresponding mod is installed.
+
+## Platform comparison (Forge 1.20.1 vs NeoForge 1.21.1)
+
+Gameplay mechanics, workstations, structured 1.4 blueprints, finishes, traits, commands, and TOML configuration files are identical across both editions. Under-the-hood platform differences relevant to pack makers and server admins:
+
+| Area | Forge 1.20.1 (`1.4.1`) | NeoForge 1.21.1 (`1.4.1`) |
+|---|---|---|
+| **Published JAR** | `immersive-tanning-1.4.1.jar` | `immersive-tanning-neoforge-1.21.1-1.4.1.jar` |
+| **Loader & Java** | Forge `47.0+` (tested `47.4.23`), Java `17` | NeoForge `21.1.150+` (tested `21.1.268`), Java `21` |
+| **Item state storage** | Root `immersive_tanning` NBT compound | Strongly typed `DataComponentType`s (`immersive_tanning:*` in `ModDataComponents`) |
+| **Networking** | `SimpleChannel` protocol `"3"` | `CustomPacketPayload` + `StreamCodec` (`PayloadRegistrar` version `"3"`) |
+| **Datapack folders & format** | `pack_format: 15`; plural (`recipes/`, `loot_tables/`, `advancements/`, `tags/items/`, `tags/blocks/`, `tags/entity_types/`) | `pack_format: 34` (`neoforge:data_pack_format: 48`); singular (`recipe/`, `loot_table/`, `advancement/`, `tags/item/`, `tags/block/`, `tags/entity_type/`) |
+| **Recipe conditions & outputs** | `"conditions"` (`forge:mod_loaded`, `forge:item_exists`); `"result": {"item": "..."}` | `"neoforge:conditions"` (`neoforge:mod_loaded`, `neoforge:item_exists`); `"result": {"id": "..."}` |
+| **Common convention tags** | `#forge:leather`, `#forge:ingots/iron`, `#forge:nuggets/iron`, `#forge:skinning_knives` + `#c:skinning_knives` | `#c:leathers`, `#c:ingots/iron`, `#c:nuggets/iron`, `#c:skinning_knives` (plus `#c:bark` & `#forge:bark` in `tannin_sources`) |
+| **Optional JEI / Jade** | JEI `15.0+` (`15.20.0.135`), Jade `11.13` | JEI `19.0+` (`19.44.0.403`), Jade `15.0+` |
+| **Vat automation & stripping** | `ForgeCapabilities` (`ITEM_HANDLER`, `FLUID_HANDLER`); `ToolActions.AXE_STRIP` | `Capabilities.ItemHandler.BLOCK` / `FluidHandler.BLOCK`; `ItemAbilities.AXE_STRIP` |
 
 ## Genetic Animals (`eanimod`)
 
@@ -98,18 +114,18 @@ To disable Ice and Fire bench recipes and restore crafting-table recipes, add `"
 - **Other pelts & creatures:** `legendarycreatures:hound` (Medium hide), `netherexp:warphopper_fur` (Medium, *Heatproof*), `tameablebeasts:racoon_fur` (Small).
 - **Backpacks, quivers & saddlery:** Optional entries in `#immersive_tanning:leatherwork_equipment` route `sophisticatedbackpacks:backpack`, `supplementaries:quiver`, `travelersbackpack:standard`, `quark:backpack`, `spartanweaponry:small_arrow_quiver`, and `spartanweaponry:small_bolt_quiver` to the bench automatically.
 - **Magic & elemental damage tags:** `#immersive_tanning:resisted_by/heatproof` includes `#irons_spellbooks:fire_magic`, `irons_spellbooks:fire_field`, `attributeslib:fire_damage`, and `cataclysm:flame_strike`. `#immersive_tanning:resisted_by/insulating` includes `#irons_spellbooks:ice_magic` and `attributeslib:cold_damage`.
-- **Farmer's Delight:** `Tanner's Knife` implements `ToolActions.AXE_STRIP` so Farmer's Delight's cutting board accepts it for log-stripping recipes; `farmersdelight:tree_bark` is in `#immersive_tanning:tannin_sources`.
+- **Farmer's Delight:** `Tanner's Knife` implements `ToolActions.AXE_STRIP` (Forge 1.20.1) / `ItemAbilities.AXE_STRIP` (NeoForge 1.21.1) so Farmer's Delight's cutting board accepts it for log-stripping recipes; `farmersdelight:tree_bark` is in `#immersive_tanning:tannin_sources`.
 - **Villages & progression:** **More Villagers** (`morevillagers:hunter`) buys hides and sells Large Trophy Hides; **MCA Reborn** recognizes `2 Tanners' Racks + 1 Tanner's Vat` as a **Tannery**; skill mods listening to experience orbs or `LeatherworkStitchedEvent` (such as Runic Skills) integrate with bench completion.
 
 ## JEI, Jade, performance, and camera mods
 
-- **JEI (`15.0+`):** Registers *Tannery* and *Leatherworking* categories, info pages, and **Prepare at bench** transfer while focused on a bench.
-- **Jade (`11.13`):** Displays live rack fleshing %, finish preview/treatment, drying %, owner/operator, vat water (in mB) & per-hide wait reasons, and bench stage/output pad count. Automatically hides while working in station focus unless `focus.jadeInFocus = true`.
-- **FastSuite & ModernFix:** `IngredientMixin` uses Mixin priority `1500` on `Ingredient#getItems` `RETURN` so it runs cleanly after FastSuite/ModernFix overwrites. *(Note: with ModernFix's `faster_ingredients` enabled, ingredients referencing only `#forge:leather` test the tag directly—since Binding Leather is in `#forge:leather`, Binding Leather works everywhere, though leftover vanilla leather may also pass single-tag recipes.)*
-- **Oculus / Embeddium / camera mods:** Station focus overrides the camera at `EventPriority.LOWEST` and monitors actual camera position (`StationFocus.verifyCamera`). If another mod repeatedly overrides the camera pose, Immersive Tanning falls back to **Stationary** view for that session with a notice so work never breaks.
+- **JEI (`15.0+` on 1.20.1 / `19.0+` on 1.21.1):** Registers *Tannery* and *Leatherworking* categories, info pages, and **Prepare at bench** transfer while focused on a bench.
+- **Jade (`11.13` on 1.20.1 / `15.0+` on 1.21.1):** Displays live rack fleshing %, finish preview/treatment, drying %, owner/operator, vat water (in mB) & per-hide wait reasons, and bench stage/output pad count. Automatically hides while working in station focus unless `focus.jadeInFocus = true`.
+- **FastSuite & ModernFix:** `IngredientMixin` uses Mixin priority `1500` on `Ingredient#getItems` `RETURN` so it runs cleanly after FastSuite/ModernFix overwrites. *(Note: with ModernFix's `faster_ingredients` enabled, ingredients referencing only `#forge:leather` or `#c:leathers` test the tag directly—since Binding Leather is in that tag, Binding Leather works everywhere, though leftover vanilla leather may also pass single-tag recipes if another mod adds it there.)*
+- **Oculus / Embeddium / Iris / Sodium / camera mods:** Station focus applies its camera pose at the end of `Camera#setup` (`CameraMixin`, priority `2100`) alongside `EventPriority.LOWEST` FOV/angle hooks, and monitors actual camera position each frame (`StationFocus.verifyCamera`). If another mod repeatedly overrides the camera pose, Immersive Tanning falls back to **Stationary** view for that session with a notice so work never breaks.
 
 ## Multiplayer and client/server rules
 
-- **Network protocol `3`:** Both client and server must have Immersive Tanning installed (`1.3.0+` / `1.4.0`).
+- **Network protocol `3`:** Both client and server must have Immersive Tanning installed (`1.3.0+` / `1.4.1`) on the same Minecraft and loader edition.
 - **Server-authoritative stations:** Clients send bounded input intents only (`StationCommandPacket`); the server validates reach (`minigames.maxStationDistance`), line of sight, tool presence, rate limit (24/sec, burst 36), path budget, and ownership before replaying and scoring work.
 - **Leases & spectators:** One player operates a rack or bench at a time; idle leases time out after `work.leaseIdleSeconds` (`90s`), or immediately on logout, death, dimension change, walking away, or damage—never losing saved progress.

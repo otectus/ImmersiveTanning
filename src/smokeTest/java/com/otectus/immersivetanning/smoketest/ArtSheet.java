@@ -2,6 +2,7 @@ package com.otectus.immersivetanning.smoketest;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.client.render.WorkDraw;
 import com.otectus.immersivetanning.client.render.WorkHands;
 import com.otectus.immersivetanning.client.renderer.MeshUtil;
@@ -14,16 +15,25 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Test-only inventory and perspective contact sheet, rendered through the actual item model pipeline. */
 final class ArtSheet extends Screen {
@@ -36,6 +46,11 @@ final class ArtSheet extends Screen {
 
     ArtSheet() {
         super(Component.literal("Tannery artwork"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
     }
 
     private static List<Sample> samples() {
@@ -60,21 +75,126 @@ final class ArtSheet extends Screen {
     }
 
     static boolean checkModels(Minecraft mc) {
-        for (Sample sample : samples()) {
-            var model = mc.getItemRenderer().getModel(sample.stack(), mc.level, mc.player, 0);
-            if (model == mc.getModelManager().getMissingModel()) return false;
-            for (ItemDisplayContext context : ItemDisplayContext.values()) {
-                var resolved = model.applyTransform(context, new PoseStack(), context.name().endsWith("LEFT_HAND"));
-                if (resolved.getParticleIcon().contents().name().getPath().equals("missingno")
-                        || resolved.getQuads(null, null, RandomSource.create(0)).isEmpty()) return false;
+        return checkModels(mc, null, "art_models");
+    }
+
+    static boolean checkModels(Minecraft mc, Map<String, Object> out, String key) {
+        List<String> failures = new ArrayList<>();
+        BakedModel missing = mc.getModelManager().getMissingModel();
+        List<Sample> allStacks = new ArrayList<>(samples());
+        Set<Item> covered = new LinkedHashSet<>();
+        for (Sample s : allStacks) covered.add(s.stack().getItem());
+        int registeredCount = 0;
+        for (var entry : ForgeRegistries.ITEMS.getEntries()) {
+            if (!ImmersiveTanning.MOD_ID.equals(entry.getKey().location().getNamespace())) continue;
+            registeredCount++;
+            if (covered.add(entry.getValue())) {
+                allStacks.add(new Sample(entry.getKey().location().getPath(), new ItemStack(entry.getValue())));
             }
         }
-        for (var item : List.of(ModItems.TANNERS_KNIFE.get(), ModItems.AWL.get())) {
-            var model = mc.getItemRenderer().getModel(new ItemStack(item), mc.level, mc.player, 0);
-            if (model.applyTransform(ItemDisplayContext.GUI, new PoseStack(), false)
-                    == model.applyTransform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, new PoseStack(), false)) return false;
+        if (registeredCount < 17) failures.add("expected >=17 registered items, found " + registeredCount);
+
+        for (Sample sample : allStacks) {
+            BakedModel model = mc.getItemRenderer().getModel(sample.stack(), mc.level, mc.player, 0);
+            if (model == missing) {
+                failures.add(sample.label() + ": missing baked model");
+                continue;
+            }
+            for (ItemDisplayContext context : ItemDisplayContext.values()) {
+                boolean left = context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+                BakedModel resolved = model.applyTransform(context, new PoseStack(), left);
+                ResourceLocation particle = resolved.getParticleIcon().contents().name();
+                if ("missingno".equals(particle.getPath())) {
+                    failures.add(sample.label() + " [" + context + "]: missingno particle sprite");
+                }
+                List<BakedQuad> quads = allQuads(resolved);
+                if (quads.isEmpty()) {
+                    failures.add(sample.label() + " [" + context + "]: 0 quads");
+                } else {
+                    for (BakedQuad quad : quads) {
+                        if ("missingno".equals(quad.getSprite().contents().name().getPath())) {
+                            failures.add(sample.label() + " [" + context + "]: quad uses missingno sprite");
+                            break;
+                        }
+                    }
+                }
+            }
         }
-        return true;
+
+        // Strict verification for the two separate-transforms tools: exact 2D GUI icon vs 3D held geometry & material.
+        ResourceLocation toolMaterials = ImmersiveTanning.id("block/tool_materials");
+        List<String> toolSummary = new ArrayList<>();
+        for (var pair : List.of(
+                Map.entry(ModItems.TANNERS_KNIFE.get(), ImmersiveTanning.id("item/tanners_knife")),
+                Map.entry(ModItems.AWL.get(), ImmersiveTanning.id("item/awl"))
+        )) {
+            Item item = pair.getKey();
+            ResourceLocation expectedGuiSprite = pair.getValue();
+            String id = String.valueOf(ForgeRegistries.ITEMS.getKey(item));
+            BakedModel root = mc.getItemRenderer().getModel(new ItemStack(item), mc.level, mc.player, 0);
+            BakedModel gui = root.applyTransform(ItemDisplayContext.GUI, new PoseStack(), false);
+            ResourceLocation guiParticle = gui.getParticleIcon().contents().name();
+            List<BakedQuad> guiQuads = allQuads(gui);
+            if (!expectedGuiSprite.equals(guiParticle)) {
+                failures.add(id + " [GUI]: particle=" + guiParticle + ", expected " + expectedGuiSprite);
+            }
+            if (gui.isGui3d() || gui.usesBlockLight()) {
+                failures.add(id + " [GUI]: expected flat front-lit icon (isGui3d=" + gui.isGui3d() + ", usesBlockLight=" + gui.usesBlockLight() + ")");
+            }
+            if (guiQuads.isEmpty()) {
+                failures.add(id + " [GUI]: 0 quads");
+            } else {
+                for (BakedQuad q : guiQuads) {
+                    ResourceLocation sprite = q.getSprite().contents().name();
+                    if (!expectedGuiSprite.equals(sprite)) {
+                        failures.add(id + " [GUI]: quad sprite=" + sprite + ", expected " + expectedGuiSprite);
+                        break;
+                    }
+                }
+            }
+            int heldQuadCount = 0;
+            for (ItemDisplayContext ctx : List.of(
+                    ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                    ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, ItemDisplayContext.THIRD_PERSON_LEFT_HAND,
+                    ItemDisplayContext.GROUND, ItemDisplayContext.FIXED)) {
+                boolean left = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+                BakedModel held = root.applyTransform(ctx, new PoseStack(), left);
+                if (held == gui) {
+                    failures.add(id + " [" + ctx + "]: resolved to GUI model instead of 3D held geometry");
+                }
+                List<BakedQuad> heldQuads = allQuads(held);
+                heldQuadCount = Math.max(heldQuadCount, heldQuads.size());
+                if (heldQuads.size() < 6) {
+                    failures.add(id + " [" + ctx + "]: expected >=6 3D quads, got " + heldQuads.size());
+                }
+                for (BakedQuad q : heldQuads) {
+                    ResourceLocation sprite = q.getSprite().contents().name();
+                    if (!toolMaterials.equals(sprite)) {
+                        failures.add(id + " [" + ctx + "]: held quad sprite=" + sprite + ", expected " + toolMaterials);
+                        break;
+                    }
+                }
+            }
+            toolSummary.add(id + "(gui=" + guiParticle + ", guiQuads=" + guiQuads.size() + ", heldQuads=" + heldQuadCount + ", heldSprite=" + toolMaterials + ")");
+        }
+
+        boolean ok = failures.isEmpty();
+        if (out != null) {
+            out.put(key, ok);
+            out.put(key + "_detail", ok
+                    ? "checked " + registeredCount + " registered items (" + allStacks.size() + " stacks): " + String.join("; ", toolSummary)
+                    : String.join(" | ", failures));
+        }
+        return ok;
+    }
+
+    private static List<BakedQuad> allQuads(BakedModel model) {
+        RandomSource random = RandomSource.create(0);
+        List<BakedQuad> out = new ArrayList<>(model.getQuads(null, null, random));
+        for (Direction dir : Direction.values()) {
+            out.addAll(model.getQuads(null, dir, random));
+        }
+        return out;
     }
 
     /** Palm attachment and the vanilla 4x12x4 / 3x12x4 proportions survive every aim, including degenerate anchors. */

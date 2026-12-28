@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "remove": [
+    "minecraft:leather"
+  ],
+  "values": [
+    "immersive_tanning:binding_leather"
+  ]
+}

@@ -8,8 +8,6 @@ import com.otectus.immersivetanning.block.TannersVatBlock;
 import com.otectus.immersivetanning.blockentity.LeatherworkersBenchBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersVatBlockEntity;
-import com.otectus.immersivetanning.client.compat.jei.LeatherworkingCategory;
-import com.otectus.immersivetanning.client.compat.jei.TanneryCategory;
 import com.otectus.immersivetanning.config.ClientConfig;
 import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.hide.HideData;
@@ -31,6 +29,7 @@ import com.otectus.immersivetanning.work.MaterialLedger;
 import com.otectus.immersivetanning.work.WorkPattern;
 import com.otectus.immersivetanning.work.WorkPatterns;
 import net.minecraft.Util;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,6 +48,9 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.Items;
@@ -66,6 +68,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
@@ -77,6 +80,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Drives a dev client from the title screen into a fresh flat world, checks that Immersive Tanning built its data,
@@ -106,6 +110,7 @@ public final class ClientSmokeTest {
     /** Ticks the timeline waited while the focus tour ran. */
     private static int paused;
     private static BlockPos base;
+    private static CompletableFuture<Void> pendingReload;
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
@@ -150,6 +155,13 @@ public final class ClientSmokeTest {
                 FocusTour.tick();
                 paused++;
                 return;
+            }
+            if (pendingReload != null) {
+                if (!pendingReload.isDone()) {
+                    paused++;
+                    return;
+                }
+                pendingReload = null;
             }
             step(mc, worldTicks - settledAt + 40 - paused);
         } catch (Exception e) {
@@ -250,38 +262,57 @@ public final class ClientSmokeTest {
             case 266 -> shot(mc, "smoketest_inventory");
             case 268 -> {
                 mc.setScreen(null);
-                if (SmokeJeiPlugin.runtime != null) {
-                    SmokeJeiPlugin.runtime.getRecipesGui().showTypes(List.of(TanneryCategory.TYPE));
-                    checks.put("jei_runtime", true);
-                } else {
-                    checks.put("jei_runtime", false);
+                boolean jeiLoaded = ModList.get().isLoaded("jei");
+                checks.put("jei_status", jeiLoaded ? "loaded" : "absent");
+                if (jeiLoaded) {
+                    jeiShowTannery(mc);
                 }
             }
-            case 284 -> shot(mc, "smoketest_jei_tannery");
+            case 284 -> {
+                if (ModList.get().isLoaded("jei")) shot(mc, "smoketest_jei_tannery");
+            }
             case 286 -> {
-                if (SmokeJeiPlugin.runtime != null) SmokeJeiPlugin.runtime.getRecipesGui().showTypes(List.of(LeatherworkingCategory.TYPE));
+                if (ModList.get().isLoaded("jei")) jeiShowLeatherworking();
             }
-            case 302 -> shot(mc, "smoketest_jei_leatherworking");
+            case 302 -> {
+                if (ModList.get().isLoaded("jei")) shot(mc, "smoketest_jei_leatherworking");
+            }
             case 304 -> {
-                if (SmokeJeiPlugin.runtime != null) {
-                    var focus = SmokeJeiPlugin.runtime.getJeiHelpers().getFocusFactory().createFocus(
-                            mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(Items.BOOK));
-                    SmokeJeiPlugin.runtime.getRecipesGui().show(focus);
-                }
+                if (ModList.get().isLoaded("jei")) jeiShowBook();
             }
-            case 320 -> shot(mc, "smoketest_jei_book");
+            case 320 -> {
+                if (ModList.get().isLoaded("jei")) shot(mc, "smoketest_jei_book");
+            }
             case 322 -> {
                 mc.setScreen(null);
                 verifyWorld(mc);
+                stageToolsShowcase(mc);
+            }
+            case 326 -> {
+                mc.options.hideGui = false;
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                shot(mc, "smoketest_tools_first_person");
+            }
+            case 328 -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            case 330 -> {
+                shot(mc, "smoketest_tools_third_person");
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
             }
             case 332 -> {
-                checks.put("art_models", ArtSheet.checkModels(mc));
+                ArtSheet.checkModels(mc, checks, "art_models");
                 checks.put("panel_uvs_continuous", ArtSheet.checkPanelUvs());
                 checks.put("hide_normals_face_work", ArtSheet.checkHideNormals());
                 checks.put("working_arms_keep_vanilla_dimensions", ArtSheet.checkArmDimensions());
+                checkCreativeTab(mc);
                 mc.setScreen(new ArtSheet());
             }
-            case 344 -> shot(mc, "smoketest_art");
+            case 340 -> shot(mc, "smoketest_art");
+            case 342 -> pendingReload = mc.reloadResourcePacks();
+            case 344 -> {
+                ArtSheet.checkModels(mc, checks, "art_models_after_reload");
+                mc.setScreen(new ArtSheet());
+            }
+            case 348 -> shot(mc, "smoketest_art_after_reload");
             // The knife strips a log through the real client and server: the client only predicts the strip, the
             // server makes it once and pays the bark and the wear; a stripped log and stone give nothing.
             case 350 -> {
@@ -301,9 +332,11 @@ public final class ClientSmokeTest {
             // JEI finds the chestplate's bench recipe (dragon scales in the pack, leather here) and no crafting recipe.
             case 388 -> {
                 mc.setScreen(null);
-                jeiBenchOutput(mc);
+                if (ModList.get().isLoaded("jei")) jeiBenchOutput(mc);
             }
-            case 404 -> shot(mc, "smoketest_jei_bench_output");
+            case 404 -> {
+                if (ModList.get().isLoaded("jei")) shot(mc, "smoketest_jei_bench_output");
+            }
             // The whole tannery through the real client and network; the dev client has no Farmer's Delight.
             case 408 -> {
                 mc.setScreen(null);
@@ -605,23 +638,61 @@ public final class ClientSmokeTest {
                 Component.translatable(attribute.getDescriptionId())).getString();
     }
 
-    private static void jeiBenchOutput(Minecraft mc) {
-        if (SmokeJeiPlugin.runtime == null) {
-            checks.put("jei_bench_output_not_crafting", false);
-            return;
+    private static void checkCreativeTab(Minecraft mc) {
+        CreativeModeTab tab = com.otectus.immersivetanning.registry.ModCreativeTabs.MAIN.get();
+        if (tab.getDisplayItems().isEmpty() && mc.level != null && mc.player != null) {
+            tab.buildContents(new CreativeModeTab.ItemDisplayParameters(mc.player.connection.enabledFeatures(), false, mc.level.registryAccess()));
         }
-        net.minecraft.world.item.Item dragon = ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation("iceandfire", "armor_red_chestplate"));
-        net.minecraft.world.item.Item item = dragon == null || dragon == Items.AIR ? Items.LEATHER_CHESTPLATE : dragon;
-        var jei = SmokeJeiPlugin.runtime;
-        var focus = jei.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
-                mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(item));
-        List<com.otectus.immersivetanning.recipe.LeatherworkingRecipe> bench = jei.getRecipeManager().createRecipeLookup(LeatherworkingCategory.TYPE)
-                .limitFocus(List.of(focus)).get().filter(r -> r.result().is(item)).toList();
-        long crafting = jei.getRecipeManager().createRecipeLookup(mezz.jei.api.constants.RecipeTypes.CRAFTING).limitFocus(List.of(focus)).get().count();
-        checks.put("jei_bench_output_not_crafting", bench.size() == 1 && crafting == 0);
-        checks.put("jei_bench_output_detail", bench.stream().map(r -> r.getId() + ": " + r.leather() + " leather, "
-                + r.auxiliary().stream().map(a -> a.count() + " " + a.displayStack().getHoverName().getString()).toList()).toList() + ", crafting recipes " + crafting);
-        jei.getRecipesGui().show(focus);
+        boolean hasAwl = tab.getDisplayItems().stream().anyMatch(s -> s.is(ModItems.AWL.get()));
+        boolean hasKnife = tab.getDisplayItems().stream().anyMatch(s -> s.is(ModItems.TANNERS_KNIFE.get()));
+        checks.put("creative_tab_has_tools", hasAwl && hasKnife);
+    }
+
+    private static void stageToolsShowcase(Minecraft mc) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || base == null) return;
+        server.execute(() -> {
+            ServerLevel level = server.overworld();
+            ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+            BlockPos wallA = base.offset(-6, 1, -6);
+            BlockPos wallB = base.offset(-5, 1, -6);
+            level.setBlockAndUpdate(wallA, Blocks.OAK_PLANKS.defaultBlockState());
+            level.setBlockAndUpdate(wallB, Blocks.OAK_PLANKS.defaultBlockState());
+            ItemFrame knifeFrame = new ItemFrame(level, wallA.south(), Direction.SOUTH);
+            knifeFrame.setItem(new ItemStack(ModItems.TANNERS_KNIFE.get()), false);
+            level.addFreshEntity(knifeFrame);
+            ItemFrame awlFrame = new ItemFrame(level, wallB.south(), Direction.SOUTH);
+            awlFrame.setItem(new ItemStack(ModItems.AWL.get()), false);
+            level.addFreshEntity(awlFrame);
+            ItemEntity dropKnife = new ItemEntity(level, base.getX() - 5.7, base.getY() + 0.1, base.getZ() - 4.7, new ItemStack(ModItems.TANNERS_KNIFE.get()));
+            dropKnife.setNeverPickUp();
+            dropKnife.setDeltaMovement(Vec3.ZERO);
+            level.addFreshEntity(dropKnife);
+            ItemEntity dropAwl = new ItemEntity(level, base.getX() - 4.3, base.getY() + 0.1, base.getZ() - 4.7, new ItemStack(ModItems.AWL.get()));
+            dropAwl.setNeverPickUp();
+            dropAwl.setDeltaMovement(Vec3.ZERO);
+            level.addFreshEntity(dropAwl);
+            player.setGameMode(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TANNERS_KNIFE.get()));
+            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.AWL.get()));
+            player.teleportTo(level, base.getX() - 5.0, base.getY(), base.getZ() - 3.2, 180F, 12F);
+        });
+    }
+
+    private static void jeiShowTannery(Minecraft mc) {
+        SmokeJeiPlugin.showTanneryAndCheckTools(checks);
+    }
+
+    private static void jeiShowLeatherworking() {
+        SmokeJeiPlugin.showLeatherworking();
+    }
+
+    private static void jeiShowBook() {
+        SmokeJeiPlugin.showBook();
+    }
+
+    private static void jeiBenchOutput(Minecraft mc) {
+        SmokeJeiPlugin.showBenchOutput(checks);
     }
 
     private static void camera(Minecraft mc, double dx, double dz, float yaw, float pitch) {

@@ -3,11 +3,13 @@ package com.otectus.immersivetanning.effect;
 import com.google.common.collect.Multimap;
 import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.api.TraitEffect;
+import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.leather.Finish;
 import com.otectus.immersivetanning.leather.LeatherworkData;
 import com.otectus.immersivetanning.trait.TraitEffects;
 import com.otectus.immersivetanning.trait.TraitRef;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -48,6 +50,11 @@ public final class LeatherworkEffects {
     private static final Map<EquipmentSlot, UUID> ARMOR_IDS = ids("armor");
     private static final Map<EquipmentSlot, UUID> TOUGHNESS_IDS = ids("armor_toughness");
     private static final Map<EquipmentSlot, UUID> SPEED_IDS = ids("movement_speed");
+    private static final Map<EquipmentSlot, UUID> COLD_RESIST_IDS = ids("lso_cold_resistance");
+    private static final Map<EquipmentSlot, UUID> HEAT_RESIST_IDS = ids("lso_heat_resistance");
+    public static final String LSO_MOD_ID = "legendarysurvivaloverhaul";
+    public static final ResourceLocation LSO_COLD_RESISTANCE_ID = new ResourceLocation(LSO_MOD_ID, "cold_resistance");
+    public static final ResourceLocation LSO_HEAT_RESISTANCE_ID = new ResourceLocation(LSO_MOD_ID, "heat_resistance");
     private static final String MODIFIER_NAME = "Leatherwork";
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
@@ -116,8 +123,42 @@ public final class LeatherworkEffects {
             }
             TraitEffect effect = traitEffect(data.trait());
             if (effect != null) effect.addModifiers(event, data.trait());
+            addThermalModifiers(event, stack, data, slot, efficacy);
         } catch (RuntimeException e) {
             ImmersiveTanning.LOGGER.debug("Could not apply leatherwork effects to {}: {}", stack, e.toString());
+        }
+    }
+
+    /** Optional Legendary Survival Overhaul climate resistance from Insulating / Heatproof traits (zero hard dependency). */
+    public static double thermalResistanceBonus(ItemStack stack, LeatherworkData data, ResourceLocation targetEffect) {
+        if (!ServerConfig.get(ServerConfig.LSO_ENABLED) || data.trait() == null) return 0.0;
+        if (!targetEffect.equals(data.trait().effect())) return 0.0;
+        double base = TraitEffects.INSULATING.equals(targetEffect)
+                ? ServerConfig.get(ServerConfig.LSO_COLD_RESISTANCE_PER_PIECE)
+                : TraitEffects.HEATPROOF.equals(targetEffect)
+                ? ServerConfig.get(ServerConfig.LSO_HEAT_RESISTANCE_PER_PIECE) : 0.0;
+        if (base <= 0.0) return 0.0;
+        double efficacy = ServerConfig.get(ServerConfig.LSO_SCALE_WITH_WORKMANSHIP) ? LeatherworkPolicy.of(stack).efficacy(data) : 1.0;
+        return Math.round(base * Math.max(0.0, data.trait().strength()) * efficacy * 100.0) / 100.0;
+    }
+
+    private static void addThermalModifiers(ItemAttributeModifierEvent event, ItemStack stack, LeatherworkData data,
+                                            EquipmentSlot slot, double efficacy) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded(LSO_MOD_ID) || !ServerConfig.get(ServerConfig.LSO_ENABLED)) return;
+        if (data.trait() == null) return;
+        double cold = thermalResistanceBonus(stack, data, TraitEffects.INSULATING);
+        if (cold > 0.0) {
+            Attribute attr = net.minecraftforge.registries.ForgeRegistries.ATTRIBUTES.getValue(LSO_COLD_RESISTANCE_ID);
+            if (attr != null) {
+                event.addModifier(attr, new AttributeModifier(COLD_RESIST_IDS.get(slot), MODIFIER_NAME, cold, AttributeModifier.Operation.ADDITION));
+            }
+        }
+        double heat = thermalResistanceBonus(stack, data, TraitEffects.HEATPROOF);
+        if (heat > 0.0) {
+            Attribute attr = net.minecraftforge.registries.ForgeRegistries.ATTRIBUTES.getValue(LSO_HEAT_RESISTANCE_ID);
+            if (attr != null) {
+                event.addModifier(attr, new AttributeModifier(HEAT_RESIST_IDS.get(slot), MODIFIER_NAME, heat, AttributeModifier.Operation.ADDITION));
+            }
         }
     }
 

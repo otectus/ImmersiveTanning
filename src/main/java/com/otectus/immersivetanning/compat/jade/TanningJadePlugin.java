@@ -52,10 +52,7 @@ public class TanningJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(RackProvider.INSTANCE, TannersRackBlock.class);
         registration.registerBlockComponent(VatProvider.INSTANCE, TannersVatBlock.class);
         registration.registerBlockComponent(BenchProvider.INSTANCE, LeatherworkersBenchBlock.class);
-        // While working at a station the station explains itself; Jade steps aside unless the player keeps it.
-        registration.addBeforeRenderCallback((tooltip, rect, graphics, accessor, color) ->
-                com.otectus.immersivetanning.client.station.StationFocus.active()
-                        && !com.otectus.immersivetanning.config.ClientConfig.get(com.otectus.immersivetanning.config.ClientConfig.JADE_IN_FOCUS));
+        com.otectus.immersivetanning.client.compat.jade.TanningJadeClient.register(registration);
     }
 
     private static MutableComponent line(String key, Object... args) {

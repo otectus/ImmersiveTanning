@@ -1,0 +1,22 @@
+{
+  "type": "immersive_tanning:hide_mounting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "alexsbutchery"
+    }
+  ],
+  "ingredient": [
+    {
+      "item": "alexsbutchery:bison_hide"
+    },
+    {
+      "item": "alexsbutchery:moose_hide"
+    },
+    {
+      "item": "alexsbutchery:tusklin_hide"
+    }
+  ],
+  "size": "large",
+  "trait": "immersive_tanning:insulating"
+}

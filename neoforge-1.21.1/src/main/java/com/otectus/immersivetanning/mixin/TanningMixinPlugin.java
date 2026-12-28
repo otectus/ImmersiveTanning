@@ -9,15 +9,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.service.MixinService;
 
 import java.util.List;
 import java.util.Set;
 
 /**
- * Adds the Genetic Animals hooks ({@code compat.eanimod.*}) only when that mod is in the loading mod list, before any
- * of its classes can load, and checks each hook once its class is transformed: a hook that did not take is recorded as
- * failed ({@link GeneticAnimalsHooks}) and logged, and that path keeps Genetic Animals' own behaviour. The hooks are
- * written for 0.11.12; on another release they apply wherever its methods are unchanged.
+ * Adds the Genetic Animals hooks ({@code compat.eanimod.*}) only when that mod is in the loading mod list, validates
+ * each optional target class and method bytecode BEFORE applying the mixin, and checks each hook once its class is
+ * transformed: a hook whose target changed or did not take is recorded as failed ({@link GeneticAnimalsHooks}) and
+ * logged once, and that path keeps Genetic Animals' own behaviour without crashing.
  */
 public final class TanningMixinPlugin implements IMixinConfigPlugin {
     private static final Logger LOGGER = LoggerFactory.getLogger("immersive_tanning");
@@ -36,7 +37,47 @@ public final class TanningMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return !mixinClassName.contains(COMPAT) || GeneticAnimalsHooks.present();
+        if (!mixinClassName.contains(COMPAT)) return true;
+        if (!GeneticAnimalsHooks.present()) return false;
+        try {
+            ClassNode node = MixinService.getService().getBytecodeProvider().getClassNode(targetClassName, false);
+            if (node == null) {
+                failTargetHooks(targetClassName, "target class not found");
+                return false;
+            }
+            boolean anyMatching = false;
+            for (GeneticAnimalsHooks.Hook hook : GeneticAnimalsHooks.Hook.values()) {
+                if (!hook.targetClass.equals(targetClassName)) continue;
+                if (hasMethod(node, hook.targetMethod)) {
+                    anyMatching = true;
+                } else {
+                    GeneticAnimalsHooks.record(hook, false);
+                    LOGGER.warn("Genetic Animals {}: target method {}#{} was not found before mixin application; skipping that hook so native behaviour stays intact (verified against 0.11.12).",
+                            GeneticAnimalsHooks.version(), targetClassName, hook.targetMethod);
+                }
+            }
+            return anyMatching;
+        } catch (Throwable t) {
+            failTargetHooks(targetClassName, t.getClass().getSimpleName() + ": " + t.getMessage());
+            return false;
+        }
+    }
+
+    private static void failTargetHooks(String targetClassName, String reason) {
+        for (GeneticAnimalsHooks.Hook hook : GeneticAnimalsHooks.Hook.values()) {
+            if (!hook.targetClass.equals(targetClassName)) continue;
+            GeneticAnimalsHooks.record(hook, false);
+        }
+        LOGGER.warn("Genetic Animals {}: could not verify target {} before mixin application ({}); disabling optional hook cleanly (verified against 0.11.12).",
+                GeneticAnimalsHooks.version(), targetClassName, reason);
+    }
+
+    private static boolean hasMethod(ClassNode node, String methodName) {
+        if (methodName == null) return true;
+        for (MethodNode m : node.methods) {
+            if (methodName.equals(m.name)) return true;
+        }
+        return false;
     }
 
     @Override
@@ -63,8 +104,11 @@ public final class TanningMixinPlugin implements IMixinConfigPlugin {
             if (applied) {
                 LOGGER.debug("Immersive Tanning: hook {} applied to {}", hook, targetClassName);
             } else if (hook == GeneticAnimalsHooks.Hook.DEATH_DROPS) {
-                LOGGER.error("Immersive Tanning: another mod has rewritten LivingEntity#dropAllDeathLoot, so the death drops of Genetic"
-                        + " Animals' animals cannot be told from their cargo; Immersive Tanning leaves those drops untouched.");
+                if (GeneticAnimalsHooks.present()) {
+                    LOGGER.error("Immersive Tanning: another mod has rewritten LivingEntity#dropAllDeathLoot, so death drops cannot be told from carried cargo; Genetic Animals drops will be left untouched.");
+                } else {
+                    LOGGER.warn("Immersive Tanning: another mod has rewritten LivingEntity#dropAllDeathLoot; death-drop cargo provenance tracking is unavailable.");
+                }
             } else {
                 LOGGER.error("Genetic Animals {}: hook {} did not apply to {}#{}; that path keeps Genetic Animals' own behaviour."
                         + " Immersive Tanning's integration is verified against 0.11.12.", GeneticAnimalsHooks.version(), hook, targetClassName, hook.targetMethod);

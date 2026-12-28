@@ -167,6 +167,15 @@ public class HideSourceLoader extends SimpleJsonResourceReloadListener {
                 .filter(id -> !ForgeRegistries.ENTITY_TYPES.containsKey(id)).map(ResourceLocation::toString).distinct().sorted().toList();
     }
 
+    /** Hide sources referencing a trait id that no loaded hide trait defines. */
+    public static List<String> unknownTraits() {
+        return sources.stream()
+                .filter(s -> s.trait() != null && HideTraitLoader.get(s.trait()) == null)
+                .map(s -> s.id() + " -> " + s.trait())
+                .sorted()
+                .toList();
+    }
+
     /** How many registered entity types drop a hide. Tags must be bound. */
     public static long coveredEntityTypes() {
         return ForgeRegistries.ENTITY_TYPES.getValues().stream().filter(type -> forEntity(type) != null).count();

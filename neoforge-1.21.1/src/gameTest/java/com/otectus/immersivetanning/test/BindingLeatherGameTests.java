@@ -7,15 +7,21 @@ import com.otectus.immersivetanning.loot.BindingLeatherLootModifier;
 import com.otectus.immersivetanning.recipe.LeatherConversionRecipe;
 import com.otectus.immersivetanning.recipe.TanningData;
 import com.otectus.immersivetanning.registry.ModItems;
+import com.otectus.immersivetanning.registry.ModTags;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -23,6 +29,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -95,6 +102,72 @@ public final class BindingLeatherGameTests {
                 && swapped.getResult().is(Items.EMERALD) && swapped.getMaxUses() == 16, "A leather trade asks for Binding Leather");
         MerchantOffer other = new MerchantOffer(new ItemCost(Items.EMERALD), Optional.empty(), new ItemStack(Items.BREAD), 0, 16, 2, 0.05F, 0);
         h.assertTrue(BindingLeather.offer(other) == other, "Other trades are left alone");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void itemFrameAndNamedConversionPreserveData(GameTestHelper h) {
+        var manager = h.getLevel().getServer().getRecipeManager();
+        var access = h.getLevel().registryAccess();
+        TransientCraftingContainer frameGrid = grid();
+        for (int i = 0; i < 9; i++) frameGrid.setItem(i, new ItemStack(i == 4 ? ModItems.BINDING_LEATHER.get() : Items.STICK));
+        Optional<RecipeHolder<CraftingRecipe>> frame = manager.getRecipeFor(RecipeType.CRAFTING, frameGrid.asCraftInput(), h.getLevel());
+        ItemStack frameOut = frame.map(r -> r.value().assemble(frameGrid.asCraftInput(), access)).orElse(ItemStack.EMPTY);
+        h.assertTrue(frameOut.is(Items.ITEM_FRAME) && frameOut.getCount() == 1, "Binding Leather and sticks craft an item frame");
+        frameGrid.setItem(4, new ItemStack(Items.LEATHER));
+        h.assertTrue(manager.getRecipeFor(RecipeType.CRAFTING, frameGrid.asCraftInput(), h.getLevel()).isEmpty(), "Vanilla leather does not craft an item frame");
+
+        TransientCraftingContainer rabbitGrid = grid();
+        rabbitGrid.setItem(0, new ItemStack(Items.RABBIT_HIDE));
+        rabbitGrid.setItem(1, new ItemStack(Items.RABBIT_HIDE));
+        rabbitGrid.setItem(3, new ItemStack(Items.RABBIT_HIDE));
+        rabbitGrid.setItem(4, new ItemStack(Items.RABBIT_HIDE));
+        Optional<RecipeHolder<CraftingRecipe>> rabbitRecipe = manager.getRecipeFor(RecipeType.CRAFTING, rabbitGrid.asCraftInput(), h.getLevel());
+        ItemStack rabbitOut = rabbitRecipe.map(r -> r.value().assemble(rabbitGrid.asCraftInput(), access)).orElse(ItemStack.EMPTY);
+        h.assertTrue(rabbitOut.is(ModItems.BINDING_LEATHER.get()) && rabbitOut.getCount() == 1, "Four rabbit hides craft 1 Binding Leather");
+
+        TransientCraftingContainer convGrid = grid();
+        ItemStack named = new ItemStack(Items.LEATHER);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("WaxedLeather"));
+        CompoundTag extra = new CompoundTag();
+        extra.putString("OtherMod", "kept");
+        named.set(DataComponents.CUSTOM_DATA, CustomData.of(extra));
+        convGrid.setItem(0, named);
+        Optional<RecipeHolder<CraftingRecipe>> conv = manager.getRecipeFor(RecipeType.CRAFTING, convGrid.asCraftInput(), h.getLevel());
+        ItemStack converted = conv.map(r -> r.value().assemble(convGrid.asCraftInput(), access)).orElse(ItemStack.EMPTY);
+        CustomData preserved = converted.get(DataComponents.CUSTOM_DATA);
+        h.assertTrue(converted.is(ModItems.BINDING_LEATHER.get()) && "WaxedLeather".equals(converted.getHoverName().getString())
+                && preserved != null && "kept".equals(preserved.copyTag().getString("OtherMod")),
+                "Leather conversion preserves custom name and extra DataComponents");
+
+        ItemStack taggedStick = new ItemStack(Items.STICK);
+        CompoundTag custom = new CompoundTag();
+        custom.putString("Custom", "ok");
+        taggedStick.set(DataComponents.CUSTOM_DATA, CustomData.of(custom));
+        Ingredient strict = DataComponentIngredient.of(false, taggedStick);
+        h.assertTrue(strict.test(taggedStick) && !strict.test(new ItemStack(Items.STICK)), "Custom component ingredients keep exact matching");
+        Ingredient plainLeather = Ingredient.of(Items.LEATHER);
+        ItemStack[] first = plainLeather.getItems();
+        ItemStack[] second = plainLeather.getItems();
+        h.assertTrue(first == second && first.length == 1 && first[0].is(ModItems.BINDING_LEATHER.get()),
+                "Memoized leather ingredient display array is reused without reallocating");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void conventionalLeatherTagsMatchBindingNotFinished(GameTestHelper h) {
+        ItemStack binding = new ItemStack(ModItems.BINDING_LEATHER.get());
+        ItemStack leather = new ItemStack(Items.LEATHER);
+        ItemStack finished = ModItems.leather(Finish.SUPPLE).create(80, null, 1);
+        Ingredient cTag = Ingredient.of(Tags.Items.LEATHERS);
+        Ingredient legacyForgeTag = Ingredient.of(ItemTags.create(ResourceLocation.fromNamespaceAndPath("forge", "leather")));
+        Ingredient localTag = Ingredient.of(ModTags.LEATHER_INGREDIENTS);
+        h.assertTrue(cTag.test(binding) && !cTag.test(leather) && !cTag.test(finished),
+                "#c:leathers matches Binding Leather only");
+        h.assertTrue(legacyForgeTag.test(binding) && !legacyForgeTag.test(leather) && !legacyForgeTag.test(finished),
+                "#forge:leather compat tag matches Binding Leather only");
+        h.assertTrue(localTag.test(binding) && localTag.test(finished),
+                "#immersive_tanning:leather_ingredients recognizes leather items for recipe analysis");
         h.succeed();
     }
 

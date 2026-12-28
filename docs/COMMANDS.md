@@ -1,6 +1,6 @@
 # Commands
 
-Immersive Tanning registers one command root, `/immersive_tanning`. Every subcommand requires **operator permission level 2** (cheats enabled in single player).
+Immersive Tanning registers one command root, `/immersive_tanning`, on both **Forge 1.20.1** and **NeoForge 1.21.1**. Every subcommand requires **operator permission level 2** (cheats enabled in single player).
 
 ## Command reference
 

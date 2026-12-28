@@ -1,0 +1,15 @@
+{
+  "type": "immersive_tanning:hide_mounting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "alexsbutchery"
+    }
+  ],
+  "ingredient": [
+    {
+      "item": "alexsbutchery:tiger_pelt"
+    }
+  ],
+  "size": "large"
+}

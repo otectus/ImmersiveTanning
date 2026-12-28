@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:stitch_in_time",
   "display": {
     "icon": {
-      "item": "minecraft:leather_chestplate"
+      "id": "minecraft:leather_chestplate"
     },
     "title": {
       "translate": "advancements.immersive_tanning.master_tanner.title"

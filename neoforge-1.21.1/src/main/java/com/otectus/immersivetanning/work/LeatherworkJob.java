@@ -185,10 +185,12 @@ public final class LeatherworkJob {
         return owner == null || owner.equals(player);
     }
 
-    /** A deliberate handoff: the next player who works the piece becomes its owner. */
+    /** A deliberate handoff: the next player who works the piece becomes its owner, with fresh tool slots. */
     public void release() {
         owner = null;
         ownerName = "";
+        knifeSlot = -1;
+        awlSlot = -1;
         revision++;
     }
 

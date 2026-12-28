@@ -16,7 +16,7 @@ public final class ModCreativeTabs {
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.immersive_tanning"))
-            .icon(() -> new ItemStack(ModItems.TANNERS_RACK.get()))
+            .icon(() -> new ItemStack(ModItems.leather(Finish.HARNESS)))
             .displayItems((params, output) -> {
                 output.accept(ModItems.TANNERS_RACK.get());
                 output.accept(ModItems.TANNERS_VAT.get());
@@ -25,6 +25,8 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.AWL.get());
                 output.accept(ModItems.BARK.get());
                 for (HideSize size : HideSize.values()) output.accept(ModItems.rawHide(size));
+                for (HideSize size : HideSize.values()) output.accept(ModItems.SCRAPED_HIDE.get().create(size, 50, null));
+                for (HideSize size : HideSize.values()) output.accept(ModItems.WET_TANNED_HIDE.get().create(size, 50, null));
                 for (Finish finish : Finish.values()) output.accept(ModItems.leather(finish));
                 output.accept(ModItems.BINDING_LEATHER.get());
                 output.accept(ModItems.LEATHER_SCRAPS.get());

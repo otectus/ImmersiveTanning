@@ -2,7 +2,7 @@
   "parent": "immersive_tanning:steeped",
   "display": {
     "icon": {
-      "item": "immersive_tanning:harness_leather"
+      "id": "immersive_tanning:harness_leather"
     },
     "title": {
       "translate": "advancements.immersive_tanning.a_fine_finish.title"

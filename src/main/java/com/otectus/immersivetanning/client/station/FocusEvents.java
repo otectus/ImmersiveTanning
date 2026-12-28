@@ -58,6 +58,7 @@ public final class FocusEvents {
 
     /** A subtle outline on the hovered part (stronger with high contrast or large targets). */
     private static void outline(PoseStack pose, Vec3 camera) {
+        if (FocusCoordinatorBridge.hasOtherOwner(StationFocus.OWNER_ID)) return;
         StationFocus.Session s = StationFocus.session();
         if (s == null || s.behavior().gestureActive()) return;
         StationBehavior.Target t = s.behavior().hovered();

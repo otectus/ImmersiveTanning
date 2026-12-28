@@ -2,12 +2,14 @@ package com.otectus.immersivetanning.effect;
 
 import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.api.TraitEffect;
+import com.otectus.immersivetanning.config.ServerConfig;
 import com.otectus.immersivetanning.leather.Finish;
 import com.otectus.immersivetanning.leather.LeatherworkData;
 import com.otectus.immersivetanning.registry.ModDataComponents;
 import com.otectus.immersivetanning.trait.TraitEffects;
 import com.otectus.immersivetanning.trait.TraitRef;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -26,8 +28,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.VanillaGameEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -51,6 +54,11 @@ public final class LeatherworkEffects {
     private static final Map<EquipmentSlot, ResourceLocation> ARMOR_IDS = ids("armor");
     private static final Map<EquipmentSlot, ResourceLocation> TOUGHNESS_IDS = ids("armor_toughness");
     private static final Map<EquipmentSlot, ResourceLocation> SPEED_IDS = ids("movement_speed");
+    private static final Map<EquipmentSlot, ResourceLocation> COLD_RESIST_IDS = ids("lso_cold_resistance");
+    private static final Map<EquipmentSlot, ResourceLocation> HEAT_RESIST_IDS = ids("lso_heat_resistance");
+    public static final String LSO_MOD_ID = "legendarysurvivaloverhaul";
+    public static final ResourceLocation LSO_COLD_RESISTANCE_ID = ResourceLocation.fromNamespaceAndPath(LSO_MOD_ID, "cold_resistance");
+    public static final ResourceLocation LSO_HEAT_RESISTANCE_ID = ResourceLocation.fromNamespaceAndPath(LSO_MOD_ID, "heat_resistance");
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private static Map<EquipmentSlot, ResourceLocation> ids(String attribute) {
@@ -71,35 +79,45 @@ public final class LeatherworkEffects {
         return LeatherworkPolicy.of(stack).durability(data);
     }
 
+    /** The humanoid armor slot a stack equips into, or null for tools, tack, and animal armor (EquipmentSlot.BODY). */
+    @Nullable
+    public static EquipmentSlot humanoidArmorSlot(ItemStack stack) {
+        EquipmentSlot slot = stack.getEquipmentSlot();
+        if (slot == null) {
+            Equipable equipable = Equipable.get(stack);
+            if (equipable != null) slot = equipable.getEquipmentSlot();
+        }
+        return slot != null && slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR ? slot : null;
+    }
+
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onAttributeModifiers(ItemAttributeModifierEvent event) {
         ItemStack stack = event.getItemStack();
         Optional<LeatherworkData> found = LeatherworkData.get(stack);
         if (found.isEmpty()) return;
-        Equipable equipable = Equipable.get(stack);
-        if (equipable == null) return;
-        EquipmentSlot slot = equipable.getEquipmentSlot();
-        if (!slot.isArmor()) return;
+        EquipmentSlot slot = humanoidArmorSlot(stack);
+        if (slot == null) return;
         EquipmentSlotGroup slotGroup = EquipmentSlotGroup.bySlot(slot);
         LeatherworkData data = found.get();
         try {
             LeatherworkPolicy policy = LeatherworkPolicy.of(stack);
             double efficacy = policy.efficacy(data);
             boolean hardened = data.finish() == Finish.HARDENED;
-            ItemAttributeModifiers original = event.getDefaultModifiers();
+            List<ItemAttributeModifiers.Entry> current = List.copyOf(event.getModifiers());
+            ResourceLocation ownArmorId = ARMOR_IDS.get(slot);
             double armorMultiplier = efficacy;
             if (hardened) armorMultiplier += policy.hardenedArmorShare() * efficacy;
             double flatArmor = hardened ? policy.hardenedArmor() * efficacy : 0;
-            double baseAdditions = additions(original, Attributes.ARMOR, slot);
+            double baseAdditions = additions(current, Attributes.ARMOR, slot, ownArmorId);
             boolean rescale = baseAdditions > 0 && Math.abs(armorMultiplier - 1.0) > 1.0E-6;
             boolean flatAdded = false;
             if (baseAdditions > 0 && (rescale || flatArmor > 0)) {
-                // Rescale the piece's own armor modifiers in place (same ids), so the tooltip shows one armor line;
-                // a flat Hardened bonus joins the first of them.
-                for (ItemAttributeModifiers.Entry entry : List.copyOf(event.getModifiers())) {
+                // Rescale the piece's own armor modifiers in place (same ids, including custom stack attribute components),
+                // so the tooltip shows one armor line; a flat Hardened bonus joins the first of them.
+                for (ItemAttributeModifiers.Entry entry : current) {
                     if (!entry.attribute().equals(Attributes.ARMOR) || !entry.slot().test(slot)) continue;
                     AttributeModifier m = entry.modifier();
-                    if (m.operation() != AttributeModifier.Operation.ADD_VALUE || !hasDefaultEntry(original, entry)) continue;
+                    if (m.operation() != AttributeModifier.Operation.ADD_VALUE || m.id().equals(ownArmorId)) continue;
                     double amount = rescale ? m.amount() * armorMultiplier : m.amount();
                     if (!flatAdded) amount += flatArmor;
                     flatAdded = true;
@@ -107,7 +125,7 @@ public final class LeatherworkEffects {
                 }
             }
             if (!flatAdded && flatArmor > 0) {
-                event.addModifier(Attributes.ARMOR, new AttributeModifier(ARMOR_IDS.get(slot), flatArmor, AttributeModifier.Operation.ADD_VALUE), slotGroup);
+                event.addModifier(Attributes.ARMOR, new AttributeModifier(ownArmorId, flatArmor, AttributeModifier.Operation.ADD_VALUE), slotGroup);
             }
             if (hardened) {
                 double toughness = policy.hardenedToughness() * efficacy;
@@ -125,8 +143,38 @@ public final class LeatherworkEffects {
             }
             TraitEffect effect = traitEffect(data.trait());
             if (effect != null) effect.addModifiers(event, data.trait());
+            addThermalModifiers(event, stack, data, slot, slotGroup);
         } catch (RuntimeException e) {
             ImmersiveTanning.LOGGER.debug("Could not apply leatherwork effects to {}: {}", stack, e.toString());
+        }
+    }
+
+    /** Optional Legendary Survival Overhaul climate resistance from Insulating / Heatproof traits (zero hard dependency). */
+    public static double thermalResistanceBonus(ItemStack stack, LeatherworkData data, ResourceLocation targetEffect) {
+        if (!ServerConfig.get(ServerConfig.LSO_ENABLED) || data.trait() == null) return 0.0;
+        if (!targetEffect.equals(data.trait().effect())) return 0.0;
+        double base = TraitEffects.INSULATING.equals(targetEffect)
+                ? ServerConfig.get(ServerConfig.LSO_COLD_RESISTANCE_PER_PIECE)
+                : TraitEffects.HEATPROOF.equals(targetEffect)
+                ? ServerConfig.get(ServerConfig.LSO_HEAT_RESISTANCE_PER_PIECE) : 0.0;
+        if (base <= 0.0) return 0.0;
+        double efficacy = ServerConfig.get(ServerConfig.LSO_SCALE_WITH_WORKMANSHIP) ? LeatherworkPolicy.of(stack).efficacy(data) : 1.0;
+        return Math.round(base * Math.max(0.0, data.trait().strength()) * efficacy * 100.0) / 100.0;
+    }
+
+    private static void addThermalModifiers(ItemAttributeModifierEvent event, ItemStack stack, LeatherworkData data,
+                                            EquipmentSlot slot, EquipmentSlotGroup slotGroup) {
+        if (!net.neoforged.fml.ModList.get().isLoaded(LSO_MOD_ID) || !ServerConfig.get(ServerConfig.LSO_ENABLED)) return;
+        if (data.trait() == null) return;
+        double cold = thermalResistanceBonus(stack, data, TraitEffects.INSULATING);
+        if (cold > 0.0) {
+            BuiltInRegistries.ATTRIBUTE.getHolder(LSO_COLD_RESISTANCE_ID).ifPresent(attr ->
+                    event.addModifier(attr, new AttributeModifier(COLD_RESIST_IDS.get(slot), cold, AttributeModifier.Operation.ADD_VALUE), slotGroup));
+        }
+        double heat = thermalResistanceBonus(stack, data, TraitEffects.HEATPROOF);
+        if (heat > 0.0) {
+            BuiltInRegistries.ATTRIBUTE.getHolder(LSO_HEAT_RESISTANCE_ID).ifPresent(attr ->
+                    event.addModifier(attr, new AttributeModifier(HEAT_RESIST_IDS.get(slot), heat, AttributeModifier.Operation.ADD_VALUE), slotGroup));
         }
     }
 
@@ -156,9 +204,9 @@ public final class LeatherworkEffects {
         if (boots.isPresent() && boots.get().finish() == Finish.SUPPLE && LeatherworkPolicy.of(bootsStack).suppleMuffle()) event.setCanceled(true);
     }
 
-    /** Innate hide traits reduce the damage types they resist, per piece. */
+    /** Innate hide traits reduce the damage types they resist, per piece, before armor absorption (matching 1.20.1). */
     @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onDamage(LivingDamageEvent.Pre event) {
+    public static void onDamage(LivingIncomingDamageEvent event) {
         float multiplier = 1F;
         for (EquipmentSlot slot : ARMOR) {
             Optional<LeatherworkData> data = LeatherworkData.get(event.getEntity().getItemBySlot(slot));
@@ -166,7 +214,7 @@ public final class LeatherworkEffects {
             TraitEffect effect = traitEffect(data.get().trait());
             if (effect != null) multiplier *= effect.damageMultiplier(event.getSource(), data.get().trait());
         }
-        if (multiplier < 1F) event.setNewDamage(event.getNewDamage() * Math.max(0F, multiplier));
+        if (multiplier < 1F) event.setAmount(event.getAmount() * Math.max(0F, multiplier));
     }
 
     /**
@@ -192,20 +240,13 @@ public final class LeatherworkEffects {
         return trait == null ? null : TraitEffects.get(trait.effect());
     }
 
-    private static boolean hasDefaultEntry(ItemAttributeModifiers defaults, ItemAttributeModifiers.Entry candidate) {
-        for (ItemAttributeModifiers.Entry e : defaults.modifiers()) {
-            if (e.attribute().equals(candidate.attribute()) && e.modifier().id().equals(candidate.modifier().id()) && e.slot() == candidate.slot()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static double additions(ItemAttributeModifiers modifiers, Holder<Attribute> attribute, EquipmentSlot slot) {
+    private static double additions(List<ItemAttributeModifiers.Entry> entries, Holder<Attribute> attribute,
+                                    EquipmentSlot slot, ResourceLocation excludeId) {
         double sum = 0;
-        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+        for (ItemAttributeModifiers.Entry entry : entries) {
             if (entry.attribute().equals(attribute) && entry.slot().test(slot)
-                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) {
+                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE
+                    && !entry.modifier().id().equals(excludeId)) {
                 sum += entry.modifier().amount();
             }
         }

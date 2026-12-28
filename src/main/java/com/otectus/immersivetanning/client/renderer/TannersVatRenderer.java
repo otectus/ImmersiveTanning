@@ -50,6 +50,7 @@ public class TannersVatRenderer implements BlockEntityRenderer<TannersVatBlockEn
     private static final int TANNIN_COLOR = 0x9A6230;
     private static final int SCRAPED_COLOR = 0xD9C2A0;
     private static final float PX = 1F / 16F;
+    private final float[][][] hidePos = new float[4][4][3];
     private final Font font;
 
     public TannersVatRenderer(BlockEntityRendererProvider.Context context) {
@@ -117,13 +118,16 @@ public class TannersVatRenderer implements BlockEntityRenderer<TannersVatBlockEn
             pose.translate((8 + (handle.x - 8) * 0.45) * PX, y * PX, (8 + (handle.z - 8) * 0.45) * PX);
             pose.mulPose(Axis.YP.rotationDegrees(i * 67F + 20F));
             pose.mulPose(Axis.XP.rotationDegrees(8F + (i % 3) * 5F));
-            float[][][] pos = new float[4][4][];
+            float[][][] pos = hidePos;
             for (int r = 0; r < 4; r++) {
                 for (int c = 0; c < 4; c++) {
                     float u = c / 3F - 0.5F;
                     float v = r / 3F - 0.5F;
                     float fold = 0.7F * Mth.cos(u * Mth.PI) * (1F - Math.abs(v)) - (done ? 0F : 0.3F * v * v);
-                    pos[r][c] = new float[]{u * 2 * half * PX, fold * PX, v * 2 * half * PX};
+                    float[] cell = pos[r][c];
+                    cell[0] = u * 2 * half * PX;
+                    cell[1] = fold * PX;
+                    cell[2] = v * 2 * half * PX;
                 }
             }
             MeshUtil.sheet(pose, buffer, pos, 0xFF000000 | color, light, true);

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.otectus.immersivetanning.ImmersiveTanning;
+import com.otectus.immersivetanning.api.event.LeatherworkStitchedEvent;
 import com.otectus.immersivetanning.blockentity.LeatherworkersBenchBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersVatBlockEntity;
@@ -20,11 +21,13 @@ import com.otectus.immersivetanning.network.packet.StationCommandPacket;
 import com.otectus.immersivetanning.registry.ModBlocks;
 import com.otectus.immersivetanning.registry.ModDataComponents;
 import com.otectus.immersivetanning.registry.ModItems;
+import com.otectus.immersivetanning.station.BenchStationLogic;
 import com.otectus.immersivetanning.station.RackGeometry;
 import com.otectus.immersivetanning.station.StationFrame;
 import com.otectus.immersivetanning.work.FleshingWork;
 import com.otectus.immersivetanning.work.LeatherworkJob;
 import com.otectus.immersivetanning.work.MaterialLedger;
+import com.otectus.immersivetanning.work.StationLeases;
 import com.otectus.immersivetanning.work.WorkAction;
 import com.otectus.immersivetanning.work.WorkPattern;
 import com.otectus.immersivetanning.work.WorkPatterns;
@@ -49,6 +52,8 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -57,6 +62,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.otectus.immersivetanning.test.TestSupport.STATION;
 
@@ -703,6 +709,122 @@ public final class WorkGameTests {
         float progress = rack.dryProgress(h.getLevel().getGameTime());
         h.assertTrue(rack.mode() == TannersRackBlockEntity.Mode.DRYING && rack.finish() == Finish.HARDENED
                 && Math.abs(progress - 1000F / ServerConfig.get(ServerConfig.DRYING_TICKS)) < 0.01F, "Remounted, it resumes at " + progress);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void cyclesDoneWorkpiecesAndRemainderMergingAreGuarded(GameTestHelper h) {
+        String cyclic = """
+                {"schema_version":1,"panels":[
+                  {"id":"a","depends_on":["b"],"outline":[[0.1,0.1],[0.4,0.1],[0.4,0.4]]},
+                  {"id":"b","depends_on":["a"],"outline":[[0.5,0.5],[0.9,0.5],[0.9,0.9]]}
+                ],"cuts":[{"id":"c","panel":"a","path":[[0.1,0.1],[0.4,0.1]]}],
+                 "joins":[{"id":"j","a":{"panel":"a","path":[[0.15,0.15],[0.15,0.35]]},"b":{"panel":"b","path":[[0.55,0.55],[0.55,0.85]]},"actions":2}]}""";
+        try {
+            WorkPattern.fromJson(ImmersiveTanning.id("cyclic_probe"), JsonParser.parseString(cyclic).getAsJsonObject());
+            h.fail("Cyclic panel dependencies must be refused");
+        } catch (JsonParseException expected) {
+            // refused
+        }
+        CompoundTag cyclicNbt = WorkPatterns.generic().save();
+        ListTag panels = cyclicNbt.getList("Panels", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        panels.getCompound(0).putIntArray("Depends", new int[]{1});
+        panels.getCompound(1).putIntArray("Depends", new int[]{0});
+        h.assertTrue(WorkPattern.load(cyclicNbt) == null, "Cyclic panel dependencies in NBT are refused on load");
+
+        h.setBlock(STATION, ModBlocks.LEATHERWORKERS_BENCH.get());
+        LeatherworkersBenchBlockEntity bench = (LeatherworkersBenchBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(STATION));
+        LeatherworkJob finished = job(WorkPatterns.generic());
+        finishCleanly(finished);
+        FakePlayer player = TestSupport.player(h);
+        ItemStack doneWorkpiece = UnfinishedLeatherworkItem.of(finished, h.getLevel().registryAccess());
+        h.assertTrue(!BenchStationLogic.mountWorkpiece(player, bench, doneWorkpiece) && bench.job() == null,
+                "A tampered DONE workpiece cannot be mounted onto a bench");
+
+        MaterialLedger ledger = new MaterialLedger();
+        ledger.add(MaterialLedger.Role.AUXILIARY, new ItemStack(Items.WATER_BUCKET));
+        ledger.add(MaterialLedger.Role.AUXILIARY, new ItemStack(Items.WATER_BUCKET));
+        List<ItemStack> remainders = ledger.consume();
+        h.assertTrue(remainders.size() == 1 && remainders.get(0).is(Items.BUCKET) && remainders.get(0).getCount() == 2,
+                "Identical stackable remainders merge cleanly, got " + remainders);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void multiplayerOutputOwnerAndStitchedEventSafety(GameTestHelper h) {
+        h.setBlock(STATION, ModBlocks.LEATHERWORKERS_BENCH.get());
+        LeatherworkersBenchBlockEntity bench = (LeatherworkersBenchBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(STATION));
+        FakePlayer owner = TestSupport.player(h);
+        FakePlayer intruder = TestSupport.player(h);
+        bench.addOutput(List.of(new ItemStack(Items.LEATHER_BOOTS)), owner.getUUID(), owner.getGameProfile().getName());
+        intruder.getInventory().add(ModItems.leather(Finish.HARNESS).create(80, null, 6));
+        intruder.getInventory().add(new ItemStack(ModItems.AWL.get()));
+        h.assertTrue(!BenchStationLogic.prepare(intruder, bench, ImmersiveTanning.id("leatherworking/leather_boots"), Finish.HARNESS, null)
+                && bench.job() == null && StationGameTests.countLeather(intruder.getInventory()) == 6,
+                "Another player cannot start a job over someone else's uncollected output");
+
+        bench.collect(owner);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.AWL.get()));
+        owner.getInventory().add(new ItemStack(ModItems.TANNERS_KNIFE.get()));
+        owner.getInventory().add(ModItems.leather(Finish.SUPPLE).create(80, null, 4));
+        TestSupport.Operator op = TestSupport.operate(h, owner);
+        op.send(WorkAction.BENCH_PREPARE, 0, new int[]{Finish.SUPPLE.ordinal()}, new short[0], new short[0],
+                ImmersiveTanning.id("leatherworking/leather_boots"), null);
+        TestSupport.cutCleanly(op, bench);
+        TestSupport.seatCleanly(op, bench);
+        TestSupport.stitchCleanly(op, bench);
+
+        Consumer<LeatherworkStitchedEvent> badListener = event -> {
+            event.getItem().setCount(0);
+            throw new IllegalStateException("Simulated third-party listener failure");
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, LeatherworkStitchedEvent.class, badListener);
+        try {
+            op.act(WorkAction.BENCH_TIE);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(badListener);
+        }
+        h.assertTrue(bench.job() == null && bench.hasOutput()
+                && bench.output().stream().anyMatch(s -> s.is(Items.LEATHER_BOOTS) && LeatherworkData.has(s)),
+                "Throwing or stack-emptying LeatherworkStitchedEvent listener never loses the stitched piece");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void rackKnifeGateDamageLeaseReleaseAndVatComparatorClamp(GameTestHelper h) {
+        h.setBlock(STATION, ModBlocks.TANNERS_RACK.get());
+        TannersRackBlockEntity rack = (TannersRackBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(STATION));
+        rack.mountRaw(HideData.raw(HideSize.SMALL, null));
+        FakePlayer player = TestSupport.player(h);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TANNERS_KNIFE.get()));
+        TestSupport.Operator op = TestSupport.operate(h, player);
+        for (int i = 0; i < 6; i++) {
+            float v = 0.25F + i * 0.1F;
+            op.stroke(WorkAction.FLESH, false, List.of(new float[]{0.2F, v}, new float[]{0.8F, v}));
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        op.act(WorkAction.FLESH_ROUGH);
+        h.assertTrue(rack.mode() == TannersRackBlockEntity.Mode.RAW, "Rough-finishing without a knife is refused");
+
+        h.assertTrue(rack.isLocked() && StationLeases.of(player.getUUID()) != null, "Operator holds an active lease");
+        StationLeases.onHurt(player);
+        h.assertTrue(!rack.isLocked() && StationLeases.of(player.getUUID()) == null, "Taking damage releases the active station lease");
+
+        int origCap = ServerConfig.VAT_CAPACITY.get();
+        try {
+            ServerConfig.VAT_CAPACITY.set(12);
+            BlockPos vatPos = STATION.east(2);
+            h.setBlock(vatPos, ModBlocks.TANNERS_VAT.get());
+            TannersVatBlockEntity vat = (TannersVatBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(vatPos));
+            vat.fillWater();
+            vat.addTannin(12);
+            for (int i = 0; i < 12; i++) vat.insertHide(new HideData(HideSize.SMALL, 70, null));
+            vat.advance(ServerConfig.get(ServerConfig.TANNING_TICKS));
+            int signal = h.getLevel().getBlockState(h.absolutePos(vatPos)).getAnalogOutputSignal(h.getLevel(), h.absolutePos(vatPos));
+            h.assertTrue(signal == 15, "Vat comparator output clamps to redstone max 15, got " + signal);
+        } finally {
+            ServerConfig.VAT_CAPACITY.set(origCap);
+        }
         h.succeed();
     }
 

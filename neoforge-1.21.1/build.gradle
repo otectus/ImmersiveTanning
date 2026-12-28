@@ -17,13 +17,26 @@ sourceSets {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
+    smokeTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    test {
+        java.srcDir '../src/test/java'
+    }
 }
 
 configurations {
     gameTestImplementation.extendsFrom implementation
     gameTestCompileOnly.extendsFrom compileOnly
     gameTestRuntimeOnly.extendsFrom runtimeOnly
+    smokeTestImplementation.extendsFrom implementation
+    smokeTestCompileOnly.extendsFrom compileOnly
+    smokeTestRuntimeOnly.extendsFrom runtimeOnly
 }
+
+def includeGameTestSourceSet = project.hasProperty('includeGameTests') ||
+        gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).contains('gametest') }
 
 neoForge {
     version = project.neo_version
@@ -36,15 +49,31 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
-            sourceSet sourceSets.gameTest
+            if (includeGameTestSourceSet) {
+                sourceSet sourceSets.gameTest
+            }
+        }
+        if (project.hasProperty('smokeTest')) {
+            immersive_tanning_smoketest {
+                sourceSet sourceSets.smokeTest
+            }
         }
     }
 
     runs {
         client {
             client()
-            gameDirectory = project.file('run')
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            def runDir = project.hasProperty('joinServer') ? 'run-join' : 'run'
+            gameDirectory = project.file(runDir)
+            if (project.hasProperty('smokeTest')) {
+                systemProperty 'immersive_tanning.smoketest.output', file("${runDir}/smoketest").absolutePath
+                if (project.hasProperty('realKeys')) systemProperty 'immersive_tanning.smoketest.keys', file('../tools/smoke_keys.py').absolutePath
+                if (project.hasProperty('hostLan')) systemProperty 'immersive_tanning.smoketest.lan', project.property('hostLan').toString()
+                if (project.hasProperty('joinServer')) {
+                    systemProperty 'immersive_tanning.smoketest.join', project.property('joinServer').toString()
+                    programArguments.addAll('--username', 'Guest')
+                }
+            }
         }
 
         server {
@@ -61,7 +90,6 @@ neoForge {
         }
 
         configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
         }
     }
@@ -73,6 +101,7 @@ neoForge {
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.gameTest)
+neoForge.addModdingDependenciesTo(sourceSets.smokeTest)
 
 repositories {
     maven {
@@ -101,10 +130,22 @@ dependencies {
 
     testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'org.ow2.asm:asm:9.7'
 }
 
 test {
     useJUnitPlatform()
+    dependsOn 'classes'
+    inputs.dir layout.projectDirectory.dir('src/main/resources')
+    inputs.dir layout.projectDirectory.dir('../src/main/resources')
+    inputs.dir layout.buildDirectory.dir('resources/main')
+    inputs.dir layout.buildDirectory.dir('classes/java/main')
+    systemProperty 'immersive_tanning.validation.platform', 'neoforge'
+    systemProperty 'immersive_tanning.validation.version', mod_version.toString()
+    systemProperty 'immersive_tanning.validation.resources', layout.buildDirectory.dir('resources/main').get().asFile.absolutePath
+    systemProperty 'immersive_tanning.validation.classes', layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath
+    systemProperty 'immersive_tanning.validation.peerResources', file('../src/main/resources').absolutePath
     testLogging {
         events 'failed'
         exceptionFormat 'full'
@@ -129,6 +170,12 @@ tasks.named('processResources', ProcessResources).configure {
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }
 }
 
+tasks.named('processSmokeTestResources', ProcessResources).configure {
+    inputs.properties mod_version: mod_version, mod_license: mod_license
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: mod_version, mod_license: mod_license }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs.addAll(['-Xmaxerrs', '100000'])
@@ -151,17 +198,49 @@ tasks.named('jar', Jar).configure {
     ])
 }
 
+tasks.register('validateReleaseJar', JavaExec) {
+    group = 'verification'
+    description = 'Reopens and validates the final distributable NeoForge release JAR.'
+    dependsOn 'jar', 'testClasses'
+    def jarTask = tasks.named('jar', Jar)
+    inputs.file(jarTask.flatMap { it.archiveFile })
+    inputs.dir layout.projectDirectory.dir('../src/main/resources')
+    def reportFile = layout.buildDirectory.file('reports/validation/release-jar-neoforge.txt')
+    outputs.file(reportFile)
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.otectus.immersivetanning.validation.AssetAndArchiveValidator'
+    argumentProviders.add({
+        [
+            '--platform', 'neoforge',
+            '--version', mod_version.toString(),
+            '--jar', jarTask.get().archiveFile.get().asFile.absolutePath,
+            '--peer-resources', file('../src/main/resources').absolutePath,
+            '--report', reportFile.get().asFile.absolutePath
+        ]
+    } as CommandLineArgumentProvider)
+}
+
+tasks.named('check').configure {
+    dependsOn 'validateReleaseJar'
+}
+
 afterEvaluate {
     tasks.named('runGameTestServer') {
         def logFile = file('run-gametest/logs/latest.log')
+        def minRequired = 100
         doFirst { logFile.delete() }
         doLast {
             String log = logFile.exists() ? logFile.getText('UTF-8') : ''
-            if (!(log =~ /All \d+ required tests passed/)) {
+            def passed = (log =~ /All (\d+) required tests passed/)
+            if (!passed.find()) {
                 def failed = (log =~ /(\d+) required tests failed/)
                 throw new GradleException(failed.find()
                         ? "${failed.group(1)} required GameTest(s) failed; see ${logFile}"
                         : "The GameTest server did not report a result; see ${logFile}")
+            }
+            int count = Integer.parseInt(passed.group(1))
+            if (count < minRequired) {
+                throw new GradleException("Expected at least ${minRequired} required GameTests, but only ${count} ran; see ${logFile}")
             }
         }
     }

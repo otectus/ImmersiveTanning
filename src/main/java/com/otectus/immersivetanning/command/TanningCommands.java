@@ -2,16 +2,20 @@ package com.otectus.immersivetanning.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.otectus.immersivetanning.ImmersiveTanning;
 import com.otectus.immersivetanning.blockentity.TannersRackBlockEntity;
 import com.otectus.immersivetanning.blockentity.TannersVatBlockEntity;
 import com.otectus.immersivetanning.compat.geneticanimals.GeneticAnimals;
 import com.otectus.immersivetanning.compat.geneticanimals.HideMode;
 import com.otectus.immersivetanning.config.ServerConfig;
+import com.otectus.immersivetanning.effect.LeatherworkEffects;
 import com.otectus.immersivetanning.hide.HideSourceLoader;
+import com.otectus.immersivetanning.minigame.SeamPatterns;
 import com.otectus.immersivetanning.recipe.TanningData;
 import com.otectus.immersivetanning.registry.ModRecipeTypes;
 import com.otectus.immersivetanning.registry.ModTags;
 import com.otectus.immersivetanning.trait.HideTraitLoader;
+import com.otectus.immersivetanning.work.WorkPatterns;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -21,53 +25,42 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * {@code /immersive_tanning report} - recipe, hide and trait summary with detection notes and other mods' integration.
+ * {@code /immersive_tanning report [all|recipes|hides|compat|config]} - recipe, hide, trait, config and optional-mod diagnostics.
  * {@code /immersive_tanning inspect <entity>} / {@code inspect type <entity type>} - how one animal's hides are decided.
  * {@code /immersive_tanning advance <pos> <ticks>} - moves a vat's or rack's clock forward (operators, for testing).
  */
 public final class TanningCommands {
+    private static final String[] TRACKED_COMPATS = {
+            "butchery", "alexsbutchery", "dragnsbutchery", "iceandfirebutchery", "lycanitesbutchery",
+            "legendarysurvivaloverhaul", "iceandfire", "alexsmobs", "dragnlivestock", "farmersdelight",
+            "jei", "jade", "runecraft_core", "immersive_smithing", "immersive_brewing", "immersive_jewelry",
+            "immersive_enchantment", "immersive_wool"
+    };
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
         dispatcher.register(Commands.literal("immersive_tanning")
                 .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("report").executes(ctx -> {
-                    TanningData data = TanningData.current();
-                    CommandSourceStack source = ctx.getSource();
-                    source.sendSuccess(() -> Component.literal(data.summary()), false);
-                    int mounting = source.getServer().getRecipeManager().getAllRecipesFor(ModRecipeTypes.HIDE_MOUNTING.get()).size();
-                    source.sendSuccess(() -> Component.literal(HideSourceLoader.all().size() + " hide sources covering "
-                            + HideSourceLoader.coveredEntityTypes() + " entity types, " + HideTraitLoader.all().size() + " hide traits, "
-                            + mounting + " hide mounting recipes"), false);
-                    List<String> unknown = HideSourceLoader.unknownEntities();
-                    if (!unknown.isEmpty()) {
-                        source.sendSuccess(() -> Component.literal(" - " + unknown.size() + " hide source entities are not installed: "
-                                + String.join(", ", unknown.subList(0, Math.min(12, unknown.size()))) + (unknown.size() > 12 ? ", ..." : "")), false);
-                    }
-                    for (String invalid : HideSourceLoader.invalid()) {
-                        source.sendSuccess(() -> Component.literal(" - Skipped invalid hide source " + invalid), false);
-                    }
-                    source.sendSuccess(() -> Component.literal(com.otectus.immersivetanning.work.WorkPatterns.ids().size() + " work patterns"), false);
-                    com.otectus.immersivetanning.work.WorkPatterns.failures().forEach((id, why) ->
-                            source.sendSuccess(() -> Component.literal(" - Skipped work pattern " + id + ": " + why), false));
-                    source.sendSuccess(() -> Component.literal(GeneticAnimals.summary()), false);
-                    int shown = 0;
-                    for (String note : data.notes()) {
-                        if (shown++ >= 20) break;
-                        source.sendSuccess(() -> Component.literal(" - " + note), false);
-                    }
-                    return data.recipes().size();
-                }))
+                .then(Commands.literal("report")
+                        .executes(ctx -> sendReport(ctx.getSource(), "all"))
+                        .then(Commands.literal("all").executes(ctx -> sendReport(ctx.getSource(), "all")))
+                        .then(Commands.literal("recipes").executes(ctx -> sendReport(ctx.getSource(), "recipes")))
+                        .then(Commands.literal("hides").executes(ctx -> sendReport(ctx.getSource(), "hides")))
+                        .then(Commands.literal("compat").executes(ctx -> sendReport(ctx.getSource(), "compat")))
+                        .then(Commands.literal("config").executes(ctx -> sendReport(ctx.getSource(), "config"))))
                 .then(Commands.literal("inspect")
                         .then(Commands.literal("type")
                                 .then(Commands.argument("type", ResourceArgument.resource(context, Registries.ENTITY_TYPE)).executes(ctx -> {
@@ -97,6 +90,128 @@ public final class TanningCommands {
                                 })))));
     }
 
+    private static int sendReport(CommandSourceStack source, String section) {
+        TanningData data = TanningData.current();
+        List<String> lines = reportLines(source, section);
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return data.recipes().size();
+    }
+
+    public static List<String> reportLines(CommandSourceStack source, String section) {
+        List<String> out = new ArrayList<>();
+        TanningData data = TanningData.current();
+        String modVersion = ModList.get().getModContainerById(ImmersiveTanning.MOD_ID)
+                .map(c -> c.getModInfo().getVersion().toString()).orElse("unknown");
+        out.add("Immersive Tanning " + modVersion + " (Forge 1.20.1) — report [" + section + "]");
+
+        if ("all".equals(section) || "recipes".equals(section)) {
+            out.add(data.summary());
+            out.add("Routing: " + data.rewrittenBinding().size() + " Binding results, "
+                    + data.suppressedRecipes().size() + " suppressed, "
+                    + data.keptRecipes().size() + " kept, "
+                    + data.unsupportedBinding().size() + " unsupported, "
+                    + data.disabledBenchRecipes().size() + " disabled bench");
+            int limit = "recipes".equals(section) ? 25 : 8;
+            appendMap(out, "Suppressed", data.suppressedReasons(), limit);
+            appendMap(out, "Kept", data.keptRecipes(), limit);
+            appendMap(out, "Unsupported Binding result", data.unsupportedBinding(), limit);
+            appendMap(out, "Disabled bench", data.disabledBenchRecipes(), limit);
+            if ("recipes".equals(section)) {
+                appendMap(out, "Rewritten Binding result", data.rewrittenBinding(), 15);
+            }
+            appendList(out, "Note", data.notes(), "recipes".equals(section) ? 30 : 12);
+        }
+
+        if ("all".equals(section) || "hides".equals(section)) {
+            int mounting = source.getServer().getRecipeManager().getAllRecipesFor(ModRecipeTypes.HIDE_MOUNTING.get()).size();
+            out.add(HideSourceLoader.all().size() + " hide sources covering "
+                    + HideSourceLoader.coveredEntityTypes() + " entity types, " + HideTraitLoader.all().size() + " hide traits, "
+                    + mounting + " hide mounting recipes");
+            List<String> unknown = HideSourceLoader.unknownEntities();
+            if (!unknown.isEmpty()) {
+                int cap = "hides".equals(section) ? 24 : 12;
+                out.add(" - " + unknown.size() + " hide source entities not installed: "
+                        + String.join(", ", unknown.subList(0, Math.min(cap, unknown.size())))
+                        + (unknown.size() > cap ? " (... and " + (unknown.size() - cap) + " more)" : ""));
+            }
+            for (String invalid : HideSourceLoader.invalid()) out.add(" - Skipped invalid hide source " + invalid);
+            for (String missingTrait : HideSourceLoader.unknownTraits()) out.add(" - Hide source references unknown trait " + missingTrait);
+            out.add(WorkPatterns.ids().size() + " work patterns, " + SeamPatterns.ids().size() + " seam patterns");
+            WorkPatterns.failures().forEach((id, why) -> out.add(" - Skipped work pattern " + id + ": " + why));
+            SeamPatterns.failures().forEach((id, why) -> out.add(" - Skipped seam pattern " + id + ": " + why));
+        }
+
+        if ("all".equals(section) || "compat".equals(section)) {
+            out.add(GeneticAnimals.summary());
+            boolean lsoLoaded = ModList.get().isLoaded(LeatherworkEffects.LSO_MOD_ID);
+            if (lsoLoaded) {
+                String lsoVer = modVersion(LeatherworkEffects.LSO_MOD_ID);
+                boolean attrs = ForgeRegistries.ATTRIBUTES.containsKey(LeatherworkEffects.LSO_COLD_RESISTANCE_ID)
+                        && ForgeRegistries.ATTRIBUTES.containsKey(LeatherworkEffects.LSO_HEAT_RESISTANCE_ID);
+                out.add("Legendary Survival Overhaul " + lsoVer + ": "
+                        + (!ServerConfig.get(ServerConfig.LSO_ENABLED) ? "disabled in config"
+                        : attrs ? "active (Insulating +" + ServerConfig.get(ServerConfig.LSO_COLD_RESISTANCE_PER_PIECE)
+                        + " cold_resistance, Heatproof +" + ServerConfig.get(ServerConfig.LSO_HEAT_RESISTANCE_PER_PIECE) + " heat_resistance)"
+                        : "unavailable (expected cold_resistance/heat_resistance attributes not registered)"));
+            } else {
+                out.add("Legendary Survival Overhaul: not installed");
+            }
+            List<String> loaded = new ArrayList<>();
+            for (String id : TRACKED_COMPATS) {
+                if (ModList.get().isLoaded(id)) loaded.add(id + "@" + modVersion(id));
+            }
+            out.add("Optional integrations loaded: " + (loaded.isEmpty() ? "none (standalone)" : String.join(", ", loaded)));
+        }
+
+        if ("all".equals(section) || "config".equals(section)) {
+            out.add("Config: replaceDrops=" + ServerConfig.get(ServerConfig.REPLACE_LEATHER_DROPS)
+                    + ", lootingHides=" + ServerConfig.get(ServerConfig.LOOTING_ADDS_HIDES)
+                    + ", replaceLoot=" + ServerConfig.get(ServerConfig.REPLACE_LEATHER_LOOT)
+                    + ", replaceTrades=" + ServerConfig.get(ServerConfig.REPLACE_LEATHER_IN_TRADES)
+                    + ", replaceEquip=" + ServerConfig.get(ServerConfig.REPLACE_LEATHER_EQUIPMENT_RECIPES)
+                    + ", autoDetect=" + ServerConfig.get(ServerConfig.AUTO_DETECT_LEATHER_EQUIPMENT));
+            out.add("Tannery: tanTicks=" + ServerConfig.get(ServerConfig.TANNING_TICKS)
+                    + ", dryTicks=" + ServerConfig.get(ServerConfig.DRYING_TICKS)
+                    + ", vatCap=" + ServerConfig.get(ServerConfig.VAT_CAPACITY)
+                    + ", vatMaxTannin=" + TannersVatBlockEntity.effectiveMaxTannin()
+                    + ", challengeTiming=" + ServerConfig.get(ServerConfig.CHALLENGE_TIMING)
+                    + ", assisted=" + ServerConfig.get(ServerConfig.ALLOW_ASSISTED_PROFILE)
+                    + ", automation=" + ServerConfig.get(ServerConfig.ENABLE_AUTOMATION));
+        }
+
+        return out;
+    }
+
+    private static void appendMap(List<String> out, String label, Map<ResourceLocation, String> map, int limit) {
+        if (map.isEmpty()) return;
+        int shown = 0;
+        for (Map.Entry<ResourceLocation, String> e : map.entrySet()) {
+            if (shown >= limit) {
+                out.add(" - " + label + ": ... and " + (map.size() - shown) + " more");
+                break;
+            }
+            out.add(" - " + label + " " + e.getKey() + ": " + e.getValue());
+            shown++;
+        }
+    }
+
+    private static void appendList(List<String> out, String label, List<String> list, int limit) {
+        if (list.isEmpty()) return;
+        int shown = 0;
+        for (String item : list) {
+            if (shown >= limit) {
+                out.add(" - " + label + ": ... and " + (list.size() - shown) + " more");
+                break;
+            }
+            out.add(" - " + item);
+            shown++;
+        }
+    }
+
+    private static String modVersion(String modId) {
+        return ModList.get().getModContainerById(modId).map(c -> c.getModInfo().getVersion().toString()).orElse("?");
+    }
+
     /**
      * How an entity's hides are decided: the winning source and what it says, the sources it shadows, which stage
      * drops the hide, the carcass route, and for Genetic Animals the mode and hooks. Says what would happen, never rolls
@@ -121,8 +236,8 @@ public final class TanningCommands {
         boolean carcassAnimal = type.is(ModTags.CARCASS_ANIMALS);
         boolean butchery = ModList.get().isLoaded("butchery");
         if (!GeneticAnimals.owns(type)) {
-            out.add("Stage: its loot table (hide_drops loot modifier), or its death drops when it has no loot table");
-            out.add("Carcass: " + (carcassAnimal ? "a carcass tool (#immersive_tanning:carcass_tools) or carcassEnchantments on an adult drops no hide"
+            out.add("Stage: its loot table (hide_drops loot modifier), or its death drops when it has no loot table (carried cargo preserved)");
+            out.add("Carcass: " + (carcassAnimal ? "an observed carcass, or a verified carcass tool/enchantment on an adult, drops no hide"
                     : "not in #immersive_tanning:carcass_animals, never a carcass kill"));
             return out;
         }

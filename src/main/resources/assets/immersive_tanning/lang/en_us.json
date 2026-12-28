@@ -72,7 +72,7 @@
   "tooltip.immersive_tanning.yields": "Yields %s leather",
   "tooltip.immersive_tanning.raw_hide.hint": "Mount it on a Tanner's Rack and flesh it with a Tanner's Knife.",
   "tooltip.immersive_tanning.mountable": "Tannable: mounts on a Tanner's Rack as a %s hide",
-  "tooltip.immersive_tanning.leather.hint": "Cut and stitch it at a Leatherworker's Bench.",
+  "tooltip.immersive_tanning.leather.hint": "For gear at a Leatherworker's Bench; cuts 1:1 into Binding Leather for ordinary crafting.",
   "tooltip.immersive_tanning.hold_shift": "Hold Shift for details",
   "tooltip.immersive_tanning.durability": "Durability: %s%%",
   "tooltip.immersive_tanning.effect.supple_speed": "+%s%% movement speed",
@@ -186,7 +186,7 @@
   "subtitles.immersive_tanning.cue": "Stitch cue",
   "message.immersive_tanning.no_more_hides": "You carry no more raw hides.",
   "item.immersive_tanning.binding_leather": "Binding Leather",
-  "item.immersive_tanning.binding_leather.hint": "Used wherever leather is: books, item frames and every other leather recipe.",
+  "item.immersive_tanning.binding_leather.hint": "For ordinary crafting recipes (books, frames, anvil repair; not bench gear). 1 finished or vanilla leather -> 1; cuts into 3 Leather Scraps.",
   "jei.immersive_tanning.info.binding": "Binding Leather replaces vanilla leather: every recipe, loot table and trade that used leather uses it instead. Cut it from any finished leather. Any vanilla leather you still hold converts one to one in a crafting grid. It cuts into three Leather Scraps.",
   "jade.immersive_tanning.hide": "%s hide",
   "jade.immersive_tanning.hide.traited": "%s %s hide",
@@ -555,5 +555,10 @@
   "hud.immersive_tanning.detail.group_count": "%s · %s / %s",
   "hud.immersive_tanning.detail.seam": "%s (%s/%s)",
   "hud.immersive_tanning.detail.group_seam": "%s · %s (%s/%s)",
-  "hud.immersive_tanning.detail.tie": "Tie off final knot"
+  "hud.immersive_tanning.detail.tie": "Tie off final knot",
+  "message.immersive_tanning.recipe_disabled_reason": "That pattern is disabled: %s.",
+  "message.immersive_tanning.need_finished_not_binding": "Bench patterns use finished Supple, Harness or Hardened leather, not Binding Leather.",
+  "message.immersive_tanning.need_group_leather": "Needs %s %s leather of one trait (you carry %s).",
+  "message.immersive_tanning.missing_auxiliary_named": "Missing component: %s x%s.",
+  "message.immersive_tanning.need_awl_repair": "You need an Awl in your inventory to patch with Leather Scraps."
 }

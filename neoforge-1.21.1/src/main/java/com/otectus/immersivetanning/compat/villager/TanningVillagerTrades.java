@@ -110,6 +110,9 @@ public final class TanningVillagerTrades {
 
     /** A vanilla leatherworker offer of leather gear or a saddle becomes a piece of village leatherwork. */
     private static VillagerTrades.ItemListing villageMade(VillagerTrades.ItemListing listing) {
+        if ("com.aetherianartificer.townstead.profession.DataDrivenTrades$DataDrivenListing".equals(listing.getClass().getName())) {
+            return listing;
+        }
         return (trader, random) -> {
             MerchantOffer offer = listing.getOffer(trader, random);
             if (offer == null || !enabled()) return offer;
@@ -117,10 +120,10 @@ public final class TanningVillagerTrades {
             if (LeatherworkData.has(result) || !(EquipmentSeams.isLeatherArmor(result) || result.getItem() instanceof SaddleItem)) return offer;
             ItemStack made = VillageLeatherwork.make(result.copy(), VillageLeatherwork.finish(random), VillageLeatherwork.score(random),
                     VillageLeatherwork.score(random), null, crafter(trader));
-            MerchantOffer rebuilt = new MerchantOffer(offer.getItemCostA(), offer.getItemCostB(), made, offer.getUses(), offer.getMaxUses(),
-                    offer.getXp(), offer.getPriceMultiplier(), offer.getDemand());
-            rebuilt.setSpecialPriceDiff(offer.getSpecialPriceDiff());
-            return rebuilt;
+            return com.otectus.immersivetanning.mixin.MerchantOfferAccessor.create(
+                    offer.getItemCostA(), offer.getItemCostB(), made, offer.getUses(), offer.getMaxUses(),
+                    offer.shouldRewardExp(), offer.getSpecialPriceDiff(), offer.getDemand(),
+                    offer.getPriceMultiplier(), offer.getXp());
         };
     }
 

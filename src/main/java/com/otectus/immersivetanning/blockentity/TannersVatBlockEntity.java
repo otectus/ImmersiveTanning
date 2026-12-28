@@ -426,6 +426,7 @@ public class TannersVatBlockEntity extends StationBlockEntity {
             s.started = entry.getBoolean("Started");
             s.start = entry.getLong("Start");
             s.duration = entry.getInt("Duration");
+            if (s.started && s.duration <= 0) s.duration = ServerConfig.get(ServerConfig.TANNING_TICKS);
             s.announced = entry.getBoolean("Announced");
             s.pausedElapsed = s.started && entry.contains("PausedElapsed", Tag.TAG_ANY_NUMERIC) ? entry.getLong("PausedElapsed") : -1L;
             // Format 2 and older never tended: those hides keep their one chance.
