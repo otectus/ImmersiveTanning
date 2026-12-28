@@ -781,14 +781,18 @@ public final class WorkGameTests {
     public static void rackKnifeGateDamageLeaseReleaseAndVatComparatorClamp(GameTestHelper h) {
         h.setBlock(STATION, ModBlocks.TANNERS_RACK.get());
         TannersRackBlockEntity rack = (TannersRackBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(STATION));
-        rack.mountRaw(HideData.raw(HideSize.SMALL, null));
+        rack.mountRaw(HideData.raw(HideSize.LARGE, null), FleshingWork.start(HideSize.LARGE, 42L).save());
         FakePlayer player = TestSupport.player(h);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TANNERS_KNIFE.get()));
         TestSupport.Operator op = TestSupport.operate(h, player);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 6 && rack.mode() == TannersRackBlockEntity.Mode.RAW
+                && rack.work() != null && !rack.work().surface().canFinishRoughly(); i++) {
             float v = 0.25F + i * 0.1F;
             op.stroke(WorkAction.FLESH, false, List.of(new float[]{0.2F, v}, new float[]{0.8F, v}));
         }
+        h.assertTrue(rack.mode() == TannersRackBlockEntity.Mode.RAW
+                && rack.work() != null && rack.work().surface().canFinishRoughly(),
+                "Hide reaches rough-finish coverage threshold without auto-completing");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         op.act(WorkAction.FLESH_ROUGH);
         h.assertTrue(rack.mode() == TannersRackBlockEntity.Mode.RAW, "Rough-finishing without a knife is refused");
